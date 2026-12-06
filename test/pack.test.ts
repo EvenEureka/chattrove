@@ -40,9 +40,18 @@ test("pack turns session directories into a bundle the importer reads back", asy
       ]),
     );
 
+    await writeFile(
+      join(codex, "rollout-c.jsonl"),
+      jsonl([
+        { type: "session_meta", payload: { id: "th-3", originator: "codex_exec", source: "exec" } },
+        { type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "You are an independent reviewer." }] } },
+        { type: "response_item", payload: { type: "message", role: "assistant", content: [{ type: "output_text", text: "Reject." }] } },
+      ]),
+    );
+
     const out = join(dir, "bundle.ndjson.gz");
     const summary = await pack({ out, claudeDir: join(dir, "claude"), codexDir: join(dir, "codex") });
-    assert.deepEqual(summary, { claudeCode: 1, codex: 1, skippedSubagents: 1, messages: 4 });
+    assert.deepEqual(summary, { claudeCode: 1, codex: 1, skippedSubagents: 1, skippedAutomated: 1, messages: 4 });
 
     const result = importText("bundle.ndjson", gunzipSync(await readFile(out)).toString("utf8"));
     assert.equal(result.kind, "bundle");
@@ -50,6 +59,8 @@ test("pack turns session directories into a bundle the importer reads back", asy
 
     const withSubs = await pack({ out, claudeDir: undefined, codexDir: join(dir, "codex"), includeSubagents: true });
     assert.equal(withSubs.codex, 2);
+    const everything = await pack({ out, claudeDir: undefined, codexDir: join(dir, "codex"), includeSubagents: true, includeAutomated: true });
+    assert.equal(everything.codex, 3);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

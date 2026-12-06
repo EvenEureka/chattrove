@@ -33,6 +33,8 @@ export interface Conversation {
   project?: string;
   /** True for a session spawned by another agent rather than by the user. */
   subagent?: boolean;
+  /** True for a session started by a script (`codex exec`, `claude -p`) rather than typed by the user. */
+  automated?: boolean;
   messages: Message[];
 }
 

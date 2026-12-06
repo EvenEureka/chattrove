@@ -11,6 +11,7 @@ export class ClaudeCodeParser {
   private title: string | undefined;
   private customTitle: string | undefined;
   private cwd: string | undefined;
+  private automated = false;
   private first: number | undefined;
   private last: number | undefined;
 
@@ -31,6 +32,8 @@ export class ClaudeCodeParser {
 
     this.sessionId ??= line.sessionId;
     this.cwd ??= line.cwd;
+    // Headless runs (`claude -p`, SDK scripts) record a non-interactive entrypoint.
+    if (type === "user" && typeof line.entrypoint === "string" && /^sdk-(cli|ts|py)$/.test(line.entrypoint)) this.automated = true;
     const ts = toMs(line.timestamp);
     const text = textOf(line.message?.content);
     if (!text) return;
@@ -55,6 +58,7 @@ export class ClaudeCodeParser {
       messages: this.messages,
     };
     if (this.cwd) conv.project = this.cwd;
+    if (this.automated) conv.automated = true;
     return conv;
   }
 }

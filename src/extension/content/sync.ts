@@ -128,9 +128,9 @@ export async function runSync(adapter: SiteAdapter): Promise<void> {
 }
 
 /** Syncs when asked, and on page load if the last sync is old. Safe to call twice in one page. */
-export function install(adapter: SiteAdapter): void {
+export function install(adapter: SiteAdapter): boolean {
   const g = globalThis as { __chattroveInstalled?: boolean };
-  if (g.__chattroveInstalled) return;
+  if (g.__chattroveInstalled) return false;
   g.__chattroveInstalled = true;
   chrome.runtime.onMessage.addListener((msg: Msg) => {
     if (msg.type === "sync") void runSync(adapter);
@@ -140,4 +140,5 @@ export function install(adapter: SiteAdapter): void {
     const last = Number(v[key] ?? 0);
     if (Date.now() - last > AUTO_SYNC_EVERY) setTimeout(() => void runSync(adapter), 3000);
   });
+  return true;
 }

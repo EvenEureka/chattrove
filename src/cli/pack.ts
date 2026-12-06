@@ -24,6 +24,8 @@ export interface PackOptions {
   /** Skip session files last modified before this time (ms). */
   since?: number;
   includeSubagents?: boolean;
+  /** Keep sessions started by scripts (`codex exec`, `claude -p`). */
+  includeAutomated?: boolean;
   /** Stop after this many conversations per source (for trying it out). */
   limit?: number;
   log?: (line: string) => void;
@@ -33,6 +35,7 @@ export interface PackSummary {
   claudeCode: number;
   codex: number;
   skippedSubagents: number;
+  skippedAutomated: number;
   messages: number;
 }
 
@@ -68,7 +71,7 @@ async function parseFile(path: string, parser: { push(line: unknown): void; fini
 
 export async function pack(options: PackOptions): Promise<PackSummary> {
   const log = options.log ?? (() => {});
-  const summary: PackSummary = { claudeCode: 0, codex: 0, skippedSubagents: 0, messages: 0 };
+  const summary: PackSummary = { claudeCode: 0, codex: 0, skippedSubagents: 0, skippedAutomated: 0, messages: 0 };
   const gzip = options.out.endsWith(".gz");
   const file = createWriteStream(options.out);
   const sink = gzip ? createGzip() : file;
@@ -107,6 +110,10 @@ export async function pack(options: PackOptions): Promise<PackSummary> {
         summary.skippedSubagents++;
         continue;
       }
+      if (conv.automated && !options.includeAutomated) {
+        summary.skippedAutomated++;
+        continue;
+      }
       await write(JSON.stringify(conv));
       summary[src.key]++;
       summary.messages += conv.messages.length;
@@ -137,6 +144,7 @@ function parseArgs(argv: string[]): PackOptions {
     else if (a === "--no-claude") o.claudeDir = undefined;
     else if (a === "--no-codex") o.codexDir = undefined;
     else if (a === "--include-subagents") o.includeSubagents = true;
+    else if (a === "--include-automated") o.includeAutomated = true;
     else if (a === "--limit") o.limit = Number(next());
     else if (a === "--since") {
       const t = Date.parse(next());
@@ -145,7 +153,7 @@ function parseArgs(argv: string[]): PackOptions {
     } else if (a === "-h" || a === "--help") {
       console.log(
         "Usage: chattrove pack [--out FILE] [--since YYYY-MM-DD] [--claude-dir DIR] [--codex-dir DIR]\n" +
-          "                      [--no-claude] [--no-codex] [--include-subagents] [--limit N]",
+          "                      [--no-claude] [--no-codex] [--include-subagents] [--include-automated] [--limit N]",
       );
       process.exit(0);
     } else throw new Error(`unknown option ${a}`);
@@ -158,9 +166,12 @@ if (process.argv[1] && import.meta.url.endsWith(basename(process.argv[1]))) {
     const options = parseArgs(process.argv.slice(2));
     options.log = (l) => console.error(l);
     const s = await pack(options);
+    const left: string[] = [];
+    if (s.skippedSubagents) left.push(`${s.skippedSubagents} subagent sessions (--include-subagents)`);
+    if (s.skippedAutomated) left.push(`${s.skippedAutomated} scripted sessions (--include-automated)`);
     console.log(
       `Wrote ${options.out}: ${s.claudeCode} Claude Code + ${s.codex} Codex conversations, ${s.messages} messages` +
-        (s.skippedSubagents ? ` (${s.skippedSubagents} subagent sessions left out; add --include-subagents to keep them)` : ""),
+        (left.length ? `\nLeft out, not typed by you: ${left.join(", ")}` : ""),
     );
   } catch (e) {
     console.error(String(e instanceof Error ? e.message : e));

@@ -42,7 +42,7 @@ Press **Alt+Shift+F** (or click the ChatTrove icon), type, press **Enter**.
 
 | Key | What it does |
 |---|---|
-| Enter | Go back to the original conversation. For a Claude Code or Codex session, copy its resume command. |
+| Enter | Go back to the original conversation, scrolled to the message that matched. For a Claude Code or Codex session, copy its resume command. |
 | Ctrl/Cmd + Enter | Read the conversation in the Library page. |
 | Up / Down | Move through results. |
 
@@ -64,7 +64,8 @@ Where conversations come from:
    ```
 
    and drop the file onto the Library page. Useful options:
-   `--since 2026-01-01`, `--no-codex`, `--no-claude`, `--include-subagents`.
+   `--since 2026-01-01`, `--no-codex`, `--no-claude`. Sessions run by subagents or
+   scripts are left out unless you add `--include-subagents` / `--include-automated`.
 
 ## What is stored
 

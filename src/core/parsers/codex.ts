@@ -9,6 +9,7 @@ export class CodexParser {
   private id: string | undefined;
   private cwd: string | undefined;
   private subagent = false;
+  private automated = false;
   private first: number | undefined;
   private last: number | undefined;
 
@@ -28,6 +29,8 @@ export class CodexParser {
       this.cwd ??= p.cwd;
       this.first ??= toMs(p.timestamp) ?? ts;
       if (p.parent_thread_id || (p.source && typeof p.source === "object" && p.source.subagent)) this.subagent = true;
+      // `codex exec` runs: a script sent the prompt, nobody typed it.
+      if (p.source === "exec" || (typeof p.originator === "string" && /(^|_)exec$/.test(p.originator))) this.automated = true;
       return;
     }
 
@@ -61,6 +64,7 @@ export class CodexParser {
     };
     if (this.cwd) conv.project = this.cwd;
     if (this.subagent) conv.subagent = true;
+    if (this.automated && !this.subagent) conv.automated = true;
     return conv;
   }
 }

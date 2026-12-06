@@ -1,4 +1,5 @@
 import { chatgptAdapter } from "./chatgptAdapter.ts";
+import { installJump } from "./jump.ts";
 import { install } from "./sync.ts";
 
-install(chatgptAdapter);
+if (install(chatgptAdapter)) installJump("chatgpt");

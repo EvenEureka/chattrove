@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 (2026-12-06)
+
+- Jump to the sentence: Enter now opens the original conversation and scrolls its page to the message that matched, marking it for a few seconds. The page is searched by text, not by site-specific selectors; pages that only render recent messages are scrolled up until the message appears; a hit inside a formula or table falls back to the nearest plain line of the same message. Checked on live pages: ChatGPT (2 of 2 visible messages located) and a formula-heavy Claude conversation (13 of 14 located, in the right order).
+- Noise filter: sessions started by scripts (`codex exec`, `claude -p`) are marked and left out of `pack` by default, like subagent sessions (`--include-automated` keeps them). On one month of real Codex history this kept 4 of 161 sessions: the ones typed by a person.
+
 ## 0.2.0 (2026-12-06)
 
 The minimal plugin: install, press the shortcut, type, Enter.

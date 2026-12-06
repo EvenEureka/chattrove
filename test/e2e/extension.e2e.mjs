@@ -150,7 +150,11 @@ try {
       const c = remote.find((r) => r.id === m[1]);
       return json({ ...c, update_time: c.update_time - 50 });
     }
-    return route.fulfill({ contentType: "text/html", body: "<!doctype html><title>ChatGPT</title><p>fake</p>" });
+    const chat = remote.find((r) => url.pathname === `/c/${r.id}`);
+    const body = chat
+      ? `<main><div><p>${chat.mapping.a.message.content.parts[0]}</p></div><div><p>${chat.mapping.b.message.content.parts[0]}</p></div></main>`
+      : "<p>fake</p>";
+    return route.fulfill({ contentType: "text/html", body: `<!doctype html><title>ChatGPT</title>${body}` });
   });
   const site = await context.newPage();
   await site.goto("https://chatgpt.com/");
@@ -159,6 +163,19 @@ try {
   await popup.fill("#q", "zebrafish");
   await popup.waitForFunction(() => document.querySelectorAll("#results li[data-source]").length === 7);
   assert.equal(detailCalls, 7);
+  // Enter goes to the original conversation, and its page scrolls to and marks the message that matched.
+  // (The conversation tab is opened here first: a tab opened by the extension itself would bypass the simulated site.)
+  const original = await context.newPage();
+  await original.goto("https://chatgpt.com/c/live-4");
+  await original.waitForSelector("main p");
+  await popup.fill("#q", '"question 4"');
+  await popup.waitForFunction(() => document.querySelectorAll("#results li[data-source]").length === 1);
+  await popup.keyboard.press("Enter").catch(() => {});
+  await original.waitForSelector(".chattrove-hit", { timeout: 15000 });
+  assert.equal(await original.textContent(".chattrove-hit"), "question 4 about zebrafish");
+  await original.close();
+  if (popup.isClosed()) popup = await newPopup();
+
   // A second visit downloads nothing: the stored update time now covers the list's.
   await worker.evaluate(() => chrome.storage.local.remove("lastSync:chatgpt"));
   await site.reload();

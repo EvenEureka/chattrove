@@ -1,5 +1,6 @@
 import { type Conversation, type Message, pushMessage, titleFrom } from "../../core/types.ts";
 import type { Msg } from "../messages.ts";
+import { installJump } from "./jump.ts";
 
 /**
  * Gemini has no conversation endpoint a page script can call simply, so this
@@ -111,4 +112,5 @@ if (!g.__chattroveInstalled) {
   };
   new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   schedule();
+  installJump("gemini");
 }

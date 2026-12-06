@@ -1,4 +1,5 @@
-import { buildIndex, search, type SearchIndex, type SearchResult } from "../../core/search.ts";
+import { probesFor } from "../../core/locate.ts";
+import { buildIndex, parseQuery, search, type SearchIndex, type SearchResult } from "../../core/search.ts";
 import { type Conversation, type Source, SOURCE_LABEL, SOURCES } from "../../core/types.ts";
 import { allConversations } from "../db.ts";
 import { type Msg, SITE } from "../messages.ts";
@@ -160,6 +161,11 @@ async function open(i: number, inLibrary: boolean): Promise<void> {
     await navigator.clipboard.writeText(cmd);
     statusEl.textContent = t("copiedCmd", { cmd });
     return;
+  }
+  if (r.snippet) {
+    // Tell the page which message to scroll to once it has loaded.
+    const probes = probesFor(c.messages[r.snippet.messageIndex].text, parseQuery(q.value));
+    await chrome.storage.local.set({ jump: { source: c.source, nativeId: c.nativeId, probes, at: Date.now() } });
   }
   await goTo(c);
 }

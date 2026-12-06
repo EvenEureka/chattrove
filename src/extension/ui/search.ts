@@ -329,6 +329,7 @@ async function importFiles(files: File[]): Promise<void> {
 const localUrl = $<HTMLInputElement>("localUrl");
 const localToken = $<HTMLInputElement>("localToken");
 const localState = $("localState");
+const localShare = $<HTMLInputElement>("localShare");
 
 function showLocal(st: LocalStatus | null | undefined): void {
   localState.classList.toggle("failed", st?.state === "error");
@@ -336,7 +337,7 @@ function showLocal(st: LocalStatus | null | undefined): void {
   localState.textContent = !st
     ? t("localOff")
     : st.state === "done"
-      ? t("localDone", { n: st.saved, when })
+      ? t("localDone", { n: st.saved, when }) + (st.shared ? t("localShared", { n: st.shared }) : "")
       : st.state === "offline"
         ? t("localOffline", { when })
         : st.state === "error"
@@ -345,10 +346,12 @@ function showLocal(st: LocalStatus | null | undefined): void {
 }
 
 async function connectLocal(): Promise<void> {
-  const link: LocalLink = { url: localUrl.value.trim() || "http://127.0.0.1:8765", token: localToken.value.trim() };
+  const link: LocalLink = { url: localUrl.value.trim() || "http://127.0.0.1:8765", token: localToken.value.trim(), share: localShare.checked };
   // A new address or token starts from the beginning.
   await chrome.storage.local.remove(["lastSync:local", "sync:local"]);
   await chrome.storage.local.set({ local: link });
+  await chrome.storage.local.remove("shareQueue");
+  if (link.share) await chrome.runtime.sendMessage({ type: "shareAll" } satisfies Msg).catch(() => null);
   localState.textContent = "…";
   showLocal((await chrome.runtime.sendMessage({ type: "pullLocal" } satisfies Msg).catch(() => null)) as LocalStatus | null);
 }
@@ -358,6 +361,7 @@ void chrome.storage.local.get(["local", "sync:local"]).then((v) => {
   if (link) {
     localUrl.value = link.url;
     localToken.value = link.token;
+    localShare.checked = link.share === true;
   }
   showLocal(link ? (v["sync:local"] as LocalStatus | undefined) : null);
 });
@@ -366,6 +370,7 @@ localUrl.placeholder = t("localUrl");
 localToken.placeholder = t("localToken");
 $("localBtn").textContent = t("localConnect");
 $("localHelp").textContent = t("localHelp");
+$("localShareLabel").textContent = t("localShare");
 $("localBtn").onclick = () => void connectLocal();
 
 // ---------- wiring ----------

@@ -167,3 +167,5 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 2px; pad
 .source-row .how.failed { color: var(--danger); }
 .local input { font: inherit; font-size: 13px; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; margin-right: 6px; width: 190px; }
 .local #localState.failed { color: var(--danger); }
+.local .share { display: block; margin-top: 8px; font-size: 13px; }
+.local .share input { width: auto; margin-right: 4px; }

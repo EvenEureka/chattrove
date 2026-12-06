@@ -22,6 +22,8 @@ export type Msg =
   | { type: "engine.setSemantic"; on: boolean }
   /** engine → pages: progress of the model download or of indexing. */
   | { type: "engine.status"; status: SemanticStatus }
+  /** page → background: queue every stored web conversation for sharing with `chattrove serve`. */
+  | { type: "shareAll" }
   /** page → background: pull local coding sessions from `chattrove serve` now. */
   | { type: "pullLocal" }
   /** search page → content script: sync now. */
@@ -79,6 +81,8 @@ export interface QueryReply {
 export interface LocalLink {
   url: string;
   token: string;
+  /** Also hand web conversations to that program, for terminal search and MCP. Off unless the user ticks it. */
+  share?: boolean;
 }
 
 export interface LocalStatus {
@@ -86,5 +90,8 @@ export interface LocalStatus {
   state: "running" | "done" | "offline" | "error";
   at: number;
   saved: number;
+  /** Web conversations handed to the local program this time, and how many still wait. */
+  shared?: number;
+  waiting?: number;
   error?: string;
 }

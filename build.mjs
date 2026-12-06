@@ -30,6 +30,7 @@ await build({
   format: "esm",
   entryPoints: ["src/cli/chattrove.ts"],
   outfile: "dist/chattrove.mjs",
+  define: { __VERSION__: JSON.stringify(pkg.version) },
   logLevel: "warning",
 });
 

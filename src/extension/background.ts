@@ -1,4 +1,5 @@
-import { knownFor, putConversations, setProjects } from "./db.ts";
+import { bundleHeader } from "../core/importer.ts";
+import { getConversations, knownFor, putConversations, setProjects } from "./db.ts";
 import { importText } from "../core/importer.ts";
 import { type LocalLink, type LocalStatus, type Msg, SITE, WEB_SOURCES } from "./messages.ts";
 
@@ -31,6 +32,7 @@ chrome.runtime.onMessage.addListener((msg: Msg, _sender, sendResponse) => {
       .then((summary) => {
         sendResponse({ ok: true, ...summary });
         chrome.runtime.sendMessage({ type: "changed", ids: msg.conversations.map((c) => c.id) } satisfies Msg).catch(() => {});
+        void queueForSharing(msg.conversations.map((c) => c.id));
       })
       .catch((e) => sendResponse({ ok: false, error: String(e) }));
     return true;
@@ -53,6 +55,15 @@ chrome.runtime.onMessage.addListener((msg: Msg, _sender, sendResponse) => {
   if (msg.type === "progress") {
     if (msg.state !== "running") void showBadge();
     return false;
+  }
+  if (msg.type === "shareAll") {
+    (async () => {
+      const ids: string[] = [];
+      for (const s of WEB_SOURCES()) for (const nativeId of Object.keys(await knownFor(s))) ids.push(`${s}:${nativeId}`);
+      await queueForSharing(ids, true);
+      sendResponse({ ok: true, queued: ids.length });
+    })();
+    return true;
   }
   if (msg.type === "pullLocal") {
     pullLocal().then((status) => sendResponse(status));
@@ -140,7 +151,9 @@ async function doPullLocal(): Promise<LocalStatus | null> {
     // The server says when it started reading; anything changed after that is picked up next time.
     const now = Number(JSON.parse(text.slice(0, text.indexOf("\n"))).now) || Date.now();
     await chrome.storage.local.set({ "lastSync:local": now });
-    return finish({ state: "done", at: Date.now(), saved: result.conversations.length });
+    const sharing = link.share ? await pushShared(link) : undefined;
+    if (sharing?.error) return finish({ state: "error", at: Date.now(), saved: result.conversations.length, error: sharing.error });
+    return finish({ state: "done", at: Date.now(), saved: result.conversations.length, ...(sharing ? { shared: sharing.shared, waiting: sharing.waiting } : {}) });
   } catch (e) {
     return finish({ state: "error", at: Date.now(), saved: 0, error: String(e instanceof Error ? e.message : e) });
   }
@@ -150,3 +163,38 @@ chrome.alarms.create("pullLocal", { periodInMinutes: 5, delayInMinutes: 0.2 });
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "pullLocal") void pullLocal();
 });
+
+// ---------- sharing web conversations with the local program ----------
+
+const SHARE_QUEUE = "shareQueue";
+const isWeb = (id: string) => WEB_SOURCES().some((s) => id.startsWith(`${s}:`));
+
+/** Remembers which web conversations changed, so they can be handed to `chattrove serve`. Does nothing unless sharing is on. */
+async function queueForSharing(ids: string[], replace = false): Promise<void> {
+  const stored = await chrome.storage.local.get(["local", SHARE_QUEUE]);
+  if (!(stored.local as LocalLink | undefined)?.share) return;
+  const queue = new Set<string>(replace ? [] : ((stored[SHARE_QUEUE] as string[] | undefined) ?? []));
+  for (const id of ids) if (isWeb(id)) queue.add(id);
+  await chrome.storage.local.set({ [SHARE_QUEUE]: [...queue] });
+}
+
+async function pushShared(link: LocalLink): Promise<{ shared: number; waiting: number; error?: string }> {
+  let queue = ((await chrome.storage.local.get(SHARE_QUEUE))[SHARE_QUEUE] as string[] | undefined) ?? [];
+  let shared = 0;
+  while (queue.length) {
+    const ids = queue.slice(0, 50);
+    const conversations = await getConversations(ids);
+    const body = [bundleHeader(), ...conversations.map((c) => JSON.stringify(c))].join("\n");
+    let res: Response;
+    try {
+      res = await fetch(`${link.url.replace(/\/+$/, "")}/library`, { method: "POST", headers: { Authorization: `Bearer ${link.token}`, "content-type": "application/x-ndjson" }, body });
+    } catch {
+      return { shared, waiting: queue.length, error: "could not hand over web conversations" };
+    }
+    if (!res.ok) return { shared, waiting: queue.length, error: res.status === 403 ? "sharing is off on the local server" : `sharing failed (HTTP ${res.status})` };
+    shared += conversations.length;
+    queue = queue.slice(ids.length);
+    await chrome.storage.local.set({ [SHARE_QUEUE]: queue });
+  }
+  return { shared, waiting: 0 };
+}

@@ -253,7 +253,8 @@ try {
     const line = (role, text) => JSON.stringify({ type: role, sessionId: "served-1", cwd: "/work/demo", timestamp: "2026-12-01T10:00:00Z", message: { role, content: text } });
     writeFileSync(join(dir, "claude", "p", "served-1.jsonl"), [line("user", "how do I rebase onto main without losing the stash"), line("assistant", "stash, rebase, then pop")].join("\n"));
     const token = "e2e-token-not-a-real-secret";
-    const server = await serve({ port: 0, token, claudeDir: join(dir, "claude") });
+    const library = join(dir, "library.ndjson");
+    const server = await serve({ port: 0, token, claudeDir: join(dir, "claude"), library });
     const address = `http://127.0.0.1:${server.address().port}`;
     if (await page.isHidden("#panel")) await page.click("#manage");
     // A wrong token is reported, not ignored.
@@ -268,6 +269,15 @@ try {
     assert.equal(await worker.evaluate(() => chrome.action.getBadgeText({})), "");
     await popup.fill("#q", "rebase stash");
     await popup.waitForFunction(() => document.querySelector("#results li .r-title")?.textContent?.startsWith("how do I rebase"));
+    // Nothing was handed over so far: sharing web chats is off until the box is ticked.
+    assert.equal(existsSync(library), false);
+    await page.check("#localShare");
+    await page.click("#localBtn");
+    await page.waitForFunction(() => /shared|已共享/.test(document.querySelector("#localState")?.textContent ?? ""));
+    const { readLibrary } = await import("../../src/cli/library.ts");
+    const sharedIds = (await readLibrary(library)).map((c) => c.id);
+    assert.ok(sharedIds.includes("chatgpt:c1") && sharedIds.includes("claude:u1") && sharedIds.includes("chatgpt:live-0"));
+    assert.ok(!sharedIds.some((x) => x.startsWith("claude-code:") || x.startsWith("codex:")), "only web conversations are shared");
     server.close();
     rmSync(dir, { recursive: true, force: true });
   }

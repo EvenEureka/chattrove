@@ -11,13 +11,18 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { bundleHeader } from "../core/importer.ts";
+import { bundleHeader, importText } from "../core/importer.ts";
+import { defaultLibrary, mergeIntoLibrary } from "./library.ts";
 import { defaultCache, defaultDirs, emptySummary, SESSION_FLAGS, sessionFlag, type SessionOptions, sessions } from "./sessions.ts";
 
 export interface ServeOptions extends SessionOptions {
   port: number;
   token: string;
+  /** Where web conversations shared by the extension are kept; undefined refuses them. */
+  library?: string;
 }
+
+const MAX_BODY = 64 * 1024 * 1024;
 
 function same(a: string, b: string): boolean {
   const x = Buffer.from(a);
@@ -34,6 +39,32 @@ export function serve(options: ServeOptions): Promise<Server> {
     if (host !== "127.0.0.1" && host !== "localhost") return void res.writeHead(403).end();
     const given = (req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
     if (!same(given, options.token)) return void res.writeHead(401, { "content-type": "text/plain" }).end("token required\n");
+    if (req.method === "POST" && url.pathname === "/library") {
+      // The extension hands over web conversations (only when the user turned sharing on) for terminal search and MCP.
+      const library = options.library;
+      if (!library) return void res.writeHead(403, { "content-type": "text/plain" }).end("sharing is off on this server\n");
+      const chunks: Buffer[] = [];
+      let size = 0;
+      req.on("data", (c: Buffer) => {
+        size += c.length;
+        if (size > MAX_BODY) req.destroy();
+        else chunks.push(c);
+      });
+      req.on("end", () => {
+        busy = busy.then(async () => {
+          try {
+            const got = importText("shared.ndjson", Buffer.concat(chunks).toString("utf8"));
+            if (got.kind !== "bundle") return void res.writeHead(400).end();
+            const total = await mergeIntoLibrary(library, got.conversations);
+            res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ saved: got.conversations.length, total }));
+          } catch (e) {
+            options.log?.(`could not save shared conversations: ${e instanceof Error ? e.message : e}`);
+            res.writeHead(500).end();
+          }
+        });
+      });
+      return;
+    }
     if (req.method !== "GET" || url.pathname !== "/sessions") return void res.writeHead(404).end();
     const since = Number(url.searchParams.get("since") ?? 0) || 0;
     // One request at a time: two would both rewrite the cache.
@@ -72,7 +103,7 @@ async function storedToken(): Promise<string> {
 }
 
 export async function serveMain(argv: string[]): Promise<void> {
-  const o: ServeOptions = { port: 8765, token: "", ...defaultDirs(), cache: defaultCache(), log: (l) => console.error(l) };
+  const o: ServeOptions = { port: 8765, token: "", ...defaultDirs(), cache: defaultCache(), library: defaultLibrary(), log: (l) => console.error(l) };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => {
@@ -81,7 +112,9 @@ export async function serveMain(argv: string[]): Promise<void> {
       return v;
     };
     if (a === "--port") o.port = Number(next());
-    else if (a === "-h" || a === "--help") return console.log(`Usage: chattrove serve [--port 8765]\n    ${SESSION_FLAGS}`);
+    else if (a === "--library") o.library = next();
+    else if (a === "--no-library") o.library = undefined;
+    else if (a === "-h" || a === "--help") return console.log(`Usage: chattrove serve [--port 8765] [--library FILE] [--no-library]\n    ${SESSION_FLAGS}`);
     else if (!sessionFlag(o, a, next)) throw new Error(`unknown option ${a}`);
   }
   o.token = await storedToken();

@@ -3,20 +3,33 @@
  * chattrove: command-line side of ChatTrove, for the coding sessions that live
  * on this machine (Claude Code and Codex).
  */
+import { readFileSync } from "node:fs";
+import { mcpMain } from "./mcp.ts";
 import { packMain } from "./pack.ts";
 import { searchMain } from "./search.ts";
 import { serveMain } from "./serve.ts";
 
-const HELP = `chattrove: find past Claude Code and Codex sessions
+declare const __VERSION__: string | undefined;
+function version(): string {
+  if (typeof __VERSION__ === "string") return __VERSION__;
+  try {
+    return JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
+  } catch {
+    return "0.0.0";
+  }
+}
 
-  chattrove search WORDS…   search the sessions on this machine, print how to resume each
-  chattrove serve           let the browser extension pull these sessions by itself
+const HELP = `chattrove: find past conversations with AI assistants
+
+  chattrove search WORDS…   search conversations on this machine, print how to get back to each
+  chattrove serve           link with the browser extension (coding sessions in, web chats out)
+  chattrove mcp             MCP server: lets an AI tool search and read your past conversations
   chattrove pack            write a bundle file to import into the extension by hand
 
 Add --help to a command for its options.`;
 
 const [cmd, ...rest] = process.argv.slice(2);
-const commands: Record<string, (argv: string[]) => Promise<void>> = { pack: packMain, search: searchMain, serve: serveMain };
+const commands: Record<string, (argv: string[]) => Promise<void>> = { pack: packMain, search: searchMain, serve: serveMain, mcp: (argv) => mcpMain(argv, version()) };
 try {
   // "chattrove --out x" still packs, as the first version did.
   if (cmd === undefined || cmd === "-h" || cmd === "--help" || cmd === "help") console.log(HELP);

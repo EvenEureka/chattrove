@@ -20,6 +20,11 @@ const STRINGS = {
     "Claude Code 和 Codex 会话，每隔几分钟自动拉取。在保存这些会话的机器上运行：node dist/chattrove.mjs serve，它会打印地址和令牌。如果那台机器在远程，先用 ssh -L 转发端口。",
   ],
   localDone: ["Connected · {n} new or changed · {when}", "已连接 · {n} 条新增或更新 · {when}"],
+  localShared: [" · {n} web chats shared", " · 已共享 {n} 条网页对话"],
+  localShare: [
+    "Also share my web chats with that program, so terminal search and AI tools (MCP) can read them. They are written to a file on the machine where it runs.",
+    "同时把网页对话共享给该程序，让终端搜索和 AI 工具（MCP）也能读到。对话会写入该程序所在机器上的一个文件。",
+  ],
   localOffline: ["Not reachable since {when} (is chattrove serve running?)", "{when} 起连不上（chattrove serve 在运行吗？）"],
   localError: ["Failed: {error}", "失败：{error}"],
   localOff: ["Not set up", "未设置"],

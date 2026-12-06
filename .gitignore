@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.ndjson
+*.ndjson.gz
+.DS_Store

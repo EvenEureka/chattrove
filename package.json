@@ -1,0 +1,23 @@
+{
+  "name": "chattrove",
+  "version": "0.1.0",
+  "description": "One search box for every AI conversation you have had: ChatGPT, Claude, Gemini, Claude Code, Codex.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "node build.mjs",
+    "pack": "node src/cli/pack.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

@@ -105,7 +105,7 @@ try {
   const newPopup = async () => {
     const p = await context.newPage();
     p.on("pageerror", (e) => errors.push(String(e)));
-    await p.setViewportSize({ width: 640, height: 520 });
+    await p.setViewportSize({ width: 640, height: 540 });
     return p;
   };
   let popup = await newPopup();

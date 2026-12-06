@@ -21,6 +21,26 @@ export function appendMarked(parent: HTMLElement, text: string, ranges: [number,
 
 const dateFmt = new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric" });
 export const fmtDate = (ms: number) => (ms ? dateFmt.format(ms) : "");
+const shortFmt = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
+/** Like fmtDate, without the year when it is this year. */
+export const fmtShort = (ms: number) => (!ms ? "" : new Date(ms).getFullYear() === new Date().getFullYear() ? shortFmt.format(ms) : dateFmt.format(ms));
+
+const MONOGRAM: Record<Source, string> = { chatgpt: "GP", claude: "Cl", gemini: "Ge", deepseek: "DS", kimi: "Ki", "claude-code": ">_", codex: "Cx" };
+/** A small coloured square that says which assistant a row is from. */
+export function tile(source: Source): HTMLElement {
+  const e = el("span", "tile", MONOGRAM[source]);
+  e.dataset.source = source;
+  e.setAttribute("aria-hidden", "true");
+  return e;
+}
+
+/** <kbd>key</kbd> label, for the row of key hints. */
+export function keyHint(keys: string[], label: string): HTMLElement {
+  const e = el("span", "key");
+  for (const k of keys) e.append(el("kbd", undefined, k));
+  e.append(label);
+  return e;
+}
 
 /** The terminal command that reopens a coding session; null for web conversations. */
 export function resumeCommand(c: { source: Source; nativeId: string }): string | null {

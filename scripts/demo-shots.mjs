@@ -108,7 +108,7 @@ try {
 
   // ---- search by meaning ----
   const popup = await context.newPage();
-  await popup.setViewportSize({ width: 640, height: 520 });
+  await popup.setViewportSize({ width: 640, height: 540 });
   if (process.env.MODEL_CACHE) {
     const cache = process.env.MODEL_CACHE;
     await context.route("https://huggingface.co/**", async (route) => {

@@ -2,7 +2,7 @@ import { HANDOFF_TARGETS, handoffPrompt } from "../../core/handoff.ts";
 import { type Source, SOURCE_LABEL, SOURCES, zeroCounts } from "../../core/types.ts";
 import { getConversations } from "../db.ts";
 import { type Hit, type Msg, type QueryReply, type SemanticStatus, SITE, WEB_SOURCES } from "../messages.ts";
-import { appendMarked, el, fmtDate, onSyncedOrigin, resumeCommand } from "./common.ts";
+import { appendMarked, el, fmtShort, keyHint, onSyncedOrigin, resumeCommand, tile } from "./common.ts";
 import { locale, t } from "./i18n.ts";
 
 /**
@@ -98,6 +98,7 @@ function render(): void {
     return;
   }
   let dividerShown = false;
+  if (!hits[0].semantic) resultsEl.append(el("div", "section", q.value.trim() ? t("resultsN", { n: hits.filter((h) => !h.semantic).length }) : t("recent")));
   hits.forEach((h, i) => {
     if (h.semantic && !dividerShown) {
       dividerShown = true;
@@ -107,15 +108,21 @@ function render(): void {
     li.dataset.source = h.source;
     li.dataset.i = String(i);
     li.setAttribute("aria-selected", String(i === selected));
+    const body = el("div", "r-body");
     const head = el("div", "r-head");
-    head.append(el("span", "r-src", SOURCE_LABEL[h.source]), el("span", "r-title", h.title || "(untitled)"), ...(h.project ? [el("span", "r-meta", h.project.replace(/^.*[\\/]/, ""))] : []), el("span", "r-meta", fmtDate(h.updatedAt)));
-    li.append(head);
+    const meta = el("span", "r-meta");
+    meta.append(el("span", "r-src", SOURCE_LABEL[h.source]));
+    if (h.project) meta.append(" · " + h.project.replace(/^.*[\\/]/, ""));
+    meta.append(" · " + fmtShort(h.updatedAt));
+    head.append(el("span", "r-title", h.title || "(untitled)"), meta);
+    body.append(head);
     if (h.snippet) {
       const snip = el("div", "r-snip");
       const text = h.snippet.text.replace(/\s+/g, " ");
       appendMarked(snip, text, collapse(h.snippet.text, h.snippet.highlights, text));
-      li.append(snip);
+      body.append(snip);
     }
+    li.append(tile(h.source), body, el("span", "r-go", "↵"));
     li.onclick = (e) => void open(i, e.metaKey || e.ctrlKey);
     resultsEl.append(li);
   });
@@ -217,7 +224,7 @@ async function showStatus(): Promise<void> {
   else if (running.length) statusEl.textContent = t("popupSyncing", { what: running.join(" · ") });
   else if (semantic.on && semantic.state === "loading") statusEl.textContent = t("semanticLoading", { pct: semantic.total ? Math.round((100 * semantic.done) / semantic.total) : 0 });
   else if (semantic.on && semantic.state === "indexing") statusEl.textContent = t("semanticIndexing", { done: semantic.done, total: semantic.total });
-  else statusEl.textContent = t("popupHint");
+  else statusEl.textContent = "";
 }
 
 chrome.runtime.onMessage.addListener((msg: Msg) => {
@@ -235,6 +242,7 @@ chrome.runtime.onMessage.addListener((msg: Msg) => {
 document.documentElement.lang = locale;
 q.placeholder = t("placeholder");
 $("library").textContent = t("library");
+$("keys").append(keyHint(["↵"], t("keyOpen")), keyHint([/Mac/.test(navigator.platform) ? "⌘" : "Ctrl", "↵"], t("keyRead")), keyHint(["Alt", `1–${HANDOFF_TARGETS.length}`], t("keyContinue")));
 
 let typing: ReturnType<typeof setTimeout> | undefined;
 q.addEventListener("input", () => {

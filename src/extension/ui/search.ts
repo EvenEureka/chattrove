@@ -4,7 +4,7 @@ import { buildIndex, highlightRanges, parseQuery, search, type SearchIndex, type
 import { type Conversation, type Source, SOURCE_LABEL, SOURCES, zeroCounts } from "../../core/types.ts";
 import { allConversations, clearAll, putConversations } from "../db.ts";
 import { type LocalLink, type LocalStatus, type Msg, type QueryReply, type SemanticStatus, SITE } from "../messages.ts";
-import { appendMarked, el, fmtDate, onSyncedOrigin, resumeCommand } from "./common.ts";
+import { appendMarked, el, fmtDate, fmtShort, onSyncedOrigin, resumeCommand, tile } from "./common.ts";
 import { type Key, locale, t } from "./i18n.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -91,21 +91,23 @@ function renderResults(): void {
     const li = el("li");
     li.dataset.source = c.source;
     li.setAttribute("aria-selected", String(i === selected));
+    const body = el("div", "r-body");
     const head = el("div", "r-head");
-    head.append(el("span", "r-title", c.title || "(untitled)"), el("span", "r-meta", fmtDate(c.updatedAt)));
-    li.append(head);
+    head.append(el("span", "r-title", c.title || "(untitled)"), el("span", "r-meta", fmtShort(c.updatedAt)));
+    body.append(head);
     const sub = el("div", "r-meta");
     sub.append(el("span", "r-src", SOURCE_LABEL[c.source]));
     if (c.project) sub.append(" · " + c.project.replace(/^.*[\\/]/, ""));
     if (r.matchedMessages > 1) sub.append(" · " + t("hits", { n: r.matchedMessages }));
-    li.append(sub);
+    body.append(sub);
     if (r.snippet) {
       const snip = el("div", "r-snip");
       appendMarked(snip, r.snippet.text.replace(/\s+/g, " "), collapseRanges(r.snippet.text, r.snippet.highlights));
-      li.append(snip);
+      body.append(snip);
     } else if (c.messages.length) {
-      li.append(el("div", "r-snip", c.messages[0].text.slice(0, 160).replace(/\s+/g, " ")));
+      body.append(el("div", "r-snip", c.messages[0].text.slice(0, 160).replace(/\s+/g, " ")));
     }
+    li.append(tile(c.source), body);
     li.onclick = () => select(i);
     resultsEl.append(li);
   });
@@ -137,14 +139,19 @@ function renderDetail(r: SearchResult | null): void {
   const c = r.conversation;
   const terms = parseQuery(q.value);
   detailEl.dataset.source = c.source;
-  detailEl.append(el("h1", "d-title", c.title || "(untitled)"));
+  const headEl = el("div", "d-head");
+  headEl.append(el("h1", "d-title", c.title || "(untitled)"));
+  const thread = el("div", "thread");
 
   const meta = el("div", "d-meta");
   meta.dataset.source = c.source;
-  meta.append(el("span", "r-src", SOURCE_LABEL[c.source]), el("span", undefined, fmtDate(c.updatedAt)));
+  const pill = el("span", "pill");
+  pill.append(el("span", "dot"), SOURCE_LABEL[c.source]);
+  meta.append(pill, el("span", undefined, fmtDate(c.updatedAt)));
   if (c.project) meta.append(el("span", undefined, c.project));
+  meta.append(el("span", "spacer"));
   if (c.url) {
-    const a = el("a", undefined, t("openOriginal"));
+    const a = el("a", "primary", t("openOriginal") + " ↗");
     a.href = c.url;
     a.target = "_blank";
     a.rel = "noreferrer";
@@ -180,12 +187,16 @@ function renderDetail(r: SearchResult | null): void {
     }
     meta.append(wrap);
   }
-  detailEl.append(meta);
+  headEl.append(meta);
+  detailEl.append(headEl, thread);
 
   let target: HTMLElement | null = null;
   c.messages.forEach((m, i) => {
     const box = el("div", `msg ${m.role}`);
-    box.append(el("div", "who", m.role === "user" ? t("you") : SOURCE_LABEL[c.source]));
+    const who = el("div", "who");
+    if (m.role === "user") who.append(t("you"));
+    else who.append(tile(c.source), SOURCE_LABEL[c.source]);
+    box.append(who);
     const body = el("div", "body");
     const fill = (text: string) => {
       body.replaceChildren();
@@ -209,7 +220,7 @@ function renderDetail(r: SearchResult | null): void {
       box.classList.add("hit");
       target = box;
     }
-    detailEl.append(box);
+    thread.append(box);
   });
   if (target) {
     const mark = (target as HTMLElement).querySelector("mark") ?? target;
@@ -376,7 +387,8 @@ $("localBtn").onclick = () => void connectLocal();
 // ---------- wiring ----------
 
 q.placeholder = t("placeholder");
-$("manage").textContent = t("manage");
+$("manageLabel").textContent = t("manage");
+$("sourcesTitle").textContent = t("settingsSources");
 $("importLabel").textContent = t("import");
 $("clear").textContent = t("clear");
 $("importHelp").textContent = t("importHelp");

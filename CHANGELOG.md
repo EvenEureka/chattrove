@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 (2026-12-06)
+
+A new look for the popup and the library page. What is stored and synced is unchanged.
+
+- Popup: a search line with the source filters right under it, a coloured tile on each result for its assistant, a clear selected row, section labels ("Recent", "N conversations", "About the same thing"), and the keys shown as key caps in the footer.
+- Library: the conversation reads like a chat (your messages on the right, the assistant's on the left), the matched message carries a coloured bar, the title and actions stay in view while scrolling, and "Open original" is the main button.
+- Settings are three cards: where conversations come from, search by meaning, local sessions.
+- Dates drop the year when it is this year.
+
 ## 0.8.0 (2026-12-06)
 
 - MCP server: `chattrove mcp` lets an AI tool (Claude Code, Cursor, Codex) search and read past conversations through three tools, `search_conversations`, `get_conversation` and `list_recent_conversations`. Checked with the official MCP client library (connect, list tools, call each tool, ping, close). Not yet tried inside Claude Code or Cursor themselves.

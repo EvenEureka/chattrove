@@ -7,11 +7,15 @@
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body class="popup">
-    <input id="q" type="search" autocomplete="off" spellcheck="false" autofocus />
+    <div class="searchbar">
+      <svg class="mag" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.6" /><path d="m13.3 13.3 3.9 3.9" /></svg>
+      <input id="q" type="search" autocomplete="off" spellcheck="false" autofocus />
+    </div>
+    <nav id="chips" aria-label="sources"></nav>
     <ol id="results"></ol>
     <footer>
-      <nav id="chips" aria-label="sources"></nav>
       <span id="status" role="status"></span>
+      <span id="keys"></span>
       <a id="library" href="search.html" target="_blank"></a>
     </footer>
     <script src="popup.js"></script>

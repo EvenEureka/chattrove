@@ -3,3 +3,4 @@ dist/
 *.ndjson
 *.ndjson.gz
 .DS_Store
+*.zip

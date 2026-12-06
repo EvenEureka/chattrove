@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ChatTrove</title>
+    <link rel="stylesheet" href="search.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">ChatTrove</div>
+      <input id="q" type="search" autocomplete="off" spellcheck="false" autofocus />
+      <button id="manage" type="button"></button>
+    </header>
+
+    <nav id="chips" aria-label="sources"></nav>
+
+    <section id="panel" hidden>
+      <div class="panel-grid">
+        <div id="sources"></div>
+        <div class="panel-actions">
+          <label class="button">
+            <span id="importLabel"></span>
+            <input id="file" type="file" multiple accept=".json,.jsonl,.ndjson,.gz" hidden />
+          </label>
+          <button id="clear" type="button" class="danger"></button>
+        </div>
+      </div>
+      <p id="importHelp" class="help"></p>
+      <p id="status" class="status" role="status"></p>
+    </section>
+
+    <main>
+      <ol id="results"></ol>
+      <article id="detail"></article>
+    </main>
+
+    <script src="search.js"></script>
+  </body>
+</html>

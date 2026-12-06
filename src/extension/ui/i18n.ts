@@ -1,0 +1,49 @@
+const zh = (typeof navigator !== "undefined" ? navigator.language : "en").toLowerCase().startsWith("zh");
+
+const STRINGS = {
+  placeholder: ["Search everything you ever discussed with an AI…", "搜索你和任何 AI 聊过的内容…"],
+  manage: ["Sources", "数据来源"],
+  import: ["Import file…", "导入文件…"],
+  clear: ["Delete all local data", "清空本地数据"],
+  clearConfirm: ["Delete every conversation stored by ChatTrove in this browser?", "确定清空 ChatTrove 在此浏览器中保存的全部对话吗？"],
+  sync: ["Sync now", "立即同步"],
+  howApi: ["Full history, synced from your signed-in tab", "完整历史，从你已登录的标签页同步"],
+  howDom: ["Saved as you open each chat on gemini.google.com", "在 gemini.google.com 打开对话时自动保存"],
+  howCli: ["Run the pack command, then import the bundle", "运行 pack 命令，然后导入生成的文件"],
+  importHelp: [
+    "Import accepts: a ChatTrove bundle (.ndjson or .ndjson.gz written by the pack command), an official ChatGPT or Claude conversations.json, or a raw Claude Code / Codex .jsonl session.",
+    "可导入：ChatTrove 打包文件（pack 命令生成的 .ndjson 或 .ndjson.gz）、ChatGPT 或 Claude 官方导出的 conversations.json、Claude Code / Codex 的原始 .jsonl 会话文件。",
+  ],
+  opened: ["Opened {site} in a new tab; sync starts once the page has loaded.", "已在新标签页打开 {site}，页面加载后开始同步。"],
+  syncing: ["{site}: syncing {done}/{total}…", "{site}：正在同步 {done}/{total}…"],
+  listing: ["{site}: reading the conversation list…", "{site}：正在读取对话列表…"],
+  synced: ["{site}: up to date, {saved} conversations saved.", "{site}：已是最新，本次保存 {saved} 个对话。"],
+  syncError: ["{site}: sync failed ({error}). Make sure you are signed in on that tab.", "{site}：同步失败（{error}）。请确认该标签页已登录。"],
+  imported: ["{name}: {n} conversations imported", "{name}：导入 {n} 个对话"],
+  importSkipped: [", {n} skipped", "，跳过 {n} 条"],
+  importUnknown: ["{name}: not a format ChatTrove recognises", "{name}：无法识别的文件格式"],
+  importing: ["Reading {name}…", "正在读取 {name}…"],
+  noResults: ["No conversation contains all of these words.", "没有对话同时包含这些词。"],
+  count: ["{n} conversations", "{n} 个对话"],
+  hits: ["{n} matching messages", "{n} 条消息命中"],
+  you: ["You", "你"],
+  openOriginal: ["Open original", "打开原对话"],
+  copy: ["Copy", "复制"],
+  copied: ["Copied", "已复制"],
+  showAll: ["Show full message", "展开全文"],
+  welcomeTitle: ["Nothing here yet", "这里还没有对话"],
+  welcome1: ["Open “Sources” and press “Sync now” for ChatGPT and Claude.", "打开“数据来源”，分别对 ChatGPT 和 Claude 点“立即同步”。"],
+  welcome2: ["Use Gemini as usual; each chat you open is saved.", "照常使用 Gemini，打开过的对话会自动保存。"],
+  welcome3: ["For Claude Code and Codex, run the pack command on that machine and import the file.", "Claude Code 和 Codex：在那台机器上运行 pack 命令，再导入生成的文件。"],
+  pick: ["Select a conversation to read it here.", "点击左侧的对话在这里阅读。"],
+} as const;
+
+export type Key = keyof typeof STRINGS;
+
+export function t(key: Key, vars: Record<string, string | number> = {}): string {
+  let s: string = STRINGS[key][zh ? 1 : 0];
+  for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
+  return s;
+}
+
+export const locale = zh ? "zh-CN" : "en";

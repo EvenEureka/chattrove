@@ -83,6 +83,23 @@ export async function putConversations(conversations: Conversation[]): Promise<P
   return summary;
 }
 
+/** Sets the project name of stored conversations; returns the ids whose name changed. */
+export async function setProjects(source: Source, projects: Record<string, string>): Promise<string[]> {
+  const db = await open();
+  const tx = db.transaction("conversations", "readwrite");
+  const store = tx.objectStore("conversations");
+  const changed: string[] = [];
+  for (const [nativeId, project] of Object.entries(projects)) {
+    const c = (await wrap(store.get(`${source}:${nativeId}`))) as Conversation | undefined;
+    if (!c || c.project === project) continue;
+    c.project = project;
+    store.put(c);
+    changed.push(c.id);
+  }
+  await finished(tx);
+  return changed;
+}
+
 export async function allConversations(): Promise<Conversation[]> {
   const db = await open();
   return wrap(db.transaction("conversations").objectStore("conversations").getAll()) as Promise<Conversation[]>;

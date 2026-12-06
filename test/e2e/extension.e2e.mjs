@@ -147,9 +147,13 @@ try {
     const json = (body) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
     if (url.pathname === "/api/auth/session") return json({ accessToken: "test-token" });
     if (url.pathname === "/backend-api/conversations") {
+      if (broken) return route.fulfill({ status: 500, body: "no" });
       if (url.searchParams.get("is_archived") === "true") return json({ items: [] });
       return json({ items: remote.map(({ id, title, update_time }) => ({ id, title, update_time: new Date(update_time * 1000).toISOString() })) });
     }
+    if (url.pathname === "/backend-api/gizmos/snorlax/sidebar")
+      return json({ items: [{ gizmo: { gizmo: { id: "g-p-1", display: { name: "Aquarium Project" } } } }], cursor: null });
+    if (url.pathname === "/backend-api/gizmos/g-p-1/conversations") return json({ items: [{ id: "live-0", update_time: remote[0].update_time }], cursor: null });
     const m = url.pathname.match(/^\/backend-api\/conversation\/(.+)$/);
     if (m) {
       detailCalls++;
@@ -163,6 +167,7 @@ try {
       : "<p>fake</p>";
     return route.fulfill({ contentType: "text/html", body: `<!doctype html><title>ChatGPT</title>${body}` });
   });
+  let broken = false;
   const site = await context.newPage();
   await site.goto("https://chatgpt.com/");
   await popup.goto(`chrome-extension://${id}/ui/popup.html`);
@@ -189,6 +194,29 @@ try {
   await site.reload();
   await site.waitForTimeout(6000);
   assert.equal(detailCalls, 7, "an unchanged conversation was downloaded again");
+  // The conversation listed under a project carries the project's name and is found by it.
+  await popup.fill("#q", "aquarium");
+  await popup.waitForFunction(() => document.querySelectorAll("#results li[data-source]").length === 1);
+  assert.equal(await popup.textContent("#results li .r-title"), "Synced chat 0");
+
+  // A sync that fails is not silent: the toolbar icon gets a mark and the popup says which site.
+  const syncState = () => worker.evaluate(async () => (await chrome.storage.local.get("sync:chatgpt"))["sync:chatgpt"]?.state);
+  const resync = async (want) => {
+    await worker.evaluate(() => chrome.storage.local.remove(["lastSync:chatgpt", "sync:chatgpt"]));
+    await site.reload();
+    for (let i = 0; i < 100 && (await syncState()) !== want; i++) await site.waitForTimeout(200);
+    assert.equal(await syncState(), want);
+    await site.waitForTimeout(300);
+  };
+  broken = true;
+  await resync("error");
+  assert.equal(await worker.evaluate(() => chrome.action.getBadgeText({})), "!");
+  await popup.goto(`chrome-extension://${id}/ui/popup.html`);
+  await popup.waitForSelector("#status.warn");
+  broken = false;
+  await resync("done");
+  assert.equal(await worker.evaluate(() => chrome.action.getBadgeText({})), "");
+  await popup.goto(`chrome-extension://${id}/ui/popup.html`);
   await site.close();
 
   // ---------- continue in another assistant ----------

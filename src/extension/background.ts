@@ -1,4 +1,4 @@
-import { knownFor, putConversations } from "./db.ts";
+import { knownFor, putConversations, setProjects } from "./db.ts";
 import type { Msg } from "./messages.ts";
 
 const PAGE = "ui/search.html";
@@ -44,6 +44,19 @@ chrome.runtime.onMessage.addListener((msg: Msg, _sender, sendResponse) => {
       .catch((e) => sendResponse({ ok: false, error: String(e) }));
     return true;
   }
+  if (msg.type === "label") {
+    setProjects(msg.source, msg.projects)
+      .then((ids) => {
+        sendResponse({ ok: true, changed: ids.length });
+        if (ids.length) chrome.runtime.sendMessage({ type: "changed", ids } satisfies Msg).catch(() => {});
+      })
+      .catch((e) => sendResponse({ ok: false, error: String(e) }));
+    return true;
+  }
+  if (msg.type === "progress") {
+    if (msg.state !== "running") void showBadge();
+    return false;
+  }
   if (msg.type === "ensureEngine") {
     ensureEngine()
       .then(() => sendResponse({ ok: true }))
@@ -72,3 +85,14 @@ async function ensureEngine(): Promise<void> {
 }
 
 chrome.runtime.onStartup.addListener(() => void ensureEngine());
+
+/** A red mark on the toolbar icon while the last sync of any site failed, so a silent break does not go unnoticed. */
+async function showBadge(): Promise<void> {
+  const keys = ["sync:chatgpt", "sync:claude", "sync:gemini"];
+  const stored = await chrome.storage.local.get(keys);
+  const failing = keys.filter((k) => (stored[k] as { state?: string } | undefined)?.state === "error");
+  await chrome.action.setBadgeBackgroundColor({ color: "#a32d2d" });
+  await chrome.action.setBadgeText({ text: failing.length ? "!" : "" });
+  await chrome.action.setTitle({ title: failing.length ? `ChatTrove: sync failing (${failing.map((k) => k.slice(5)).join(", ")})` : "ChatTrove" });
+}
+chrome.runtime.onStartup.addListener(() => void showBadge());

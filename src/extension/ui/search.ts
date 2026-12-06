@@ -229,9 +229,18 @@ function renderSources(): void {
     const row = el("div", "source-row");
     row.dataset.source = s;
     row.append(el("span", "dot"), el("span", "name", SOURCE_LABEL[s]));
-    const how: Key = s === "chatgpt" || s === "claude" ? "howApi" : s === "gemini" ? "howDom" : "howCli";
-    row.append(el("span", "how", t(how)));
-    if (s === "chatgpt" || s === "claude") {
+    const how: Key = SITE[s] ? "howApi" : "howCli";
+    const howEl = el("span", "how", t(how));
+    row.append(howEl);
+    if (SITE[s]) {
+      void chrome.storage.local.get(`sync:${s}`).then((v) => {
+        const st = v[`sync:${s}`] as { state: string; at: number; error?: string } | undefined;
+        if (!st) return;
+        if (st.state === "error") {
+          howEl.textContent = t("sourceFailed", { when: fmtDate(st.at), error: st.error ?? "?" });
+          howEl.classList.add("failed");
+        } else if (st.state === "done") howEl.textContent = t("sourceSynced", { when: new Date(st.at).toLocaleString(locale) });
+      });
       const b = el("button", undefined, t("sync"));
       b.type = "button";
       b.onclick = () => void startSync(s);
@@ -272,6 +281,7 @@ chrome.runtime.onMessage.addListener((msg: Msg) => {
     const site = SOURCE_LABEL[msg.source];
     const b = syncButtons.get(msg.source);
     if (b) b.disabled = msg.state === "running";
+    if (msg.state !== "running") renderSources();
     if (msg.state === "running") statusEl.textContent = msg.total ? t("syncing", { site, done: msg.done, total: msg.total }) : t("listing", { site });
     else if (msg.state === "done") {
       statusEl.textContent = t("synced", { site, saved: msg.saved });

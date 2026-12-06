@@ -158,3 +158,4 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 2px; pad
 .semantic .help { margin: 6px 0 0; }
 .semantic #semanticState { margin-left: 10px; }
 .handoff button { padding: 2px 8px; font-size: 12px; margin-left: 4px; }
+.source-row .how.failed { color: var(--danger); }

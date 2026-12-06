@@ -6,6 +6,8 @@ export type Msg =
   | { type: "upsert"; conversations: Conversation[] }
   /** content script → background: which conversations of this source are already stored? */
   | { type: "known"; source: Source }
+  /** content script → background: the project each of these conversations belongs to. */
+  | { type: "label"; source: Source; projects: Record<string, string> }
   /** content script → everyone: where a sync stands. */
   | { type: "progress"; source: Source; state: "running" | "done" | "error"; done: number; total: number; saved: number; error?: string }
   /** to every extension page: the store changed. `ids` names what changed; without it, everything may have. */

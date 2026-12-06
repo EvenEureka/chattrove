@@ -108,7 +108,7 @@ function render(): void {
     li.dataset.i = String(i);
     li.setAttribute("aria-selected", String(i === selected));
     const head = el("div", "r-head");
-    head.append(el("span", "r-src", SOURCE_LABEL[h.source]), el("span", "r-title", h.title || "(untitled)"), el("span", "r-meta", fmtDate(h.updatedAt)));
+    head.append(el("span", "r-src", SOURCE_LABEL[h.source]), el("span", "r-title", h.title || "(untitled)"), ...(h.project ? [el("span", "r-meta", h.project.replace(/^.*[\\/]/, ""))] : []), el("span", "r-meta", fmtDate(h.updatedAt)));
     li.append(head);
     if (h.snippet) {
       const snip = el("div", "r-snip");

@@ -38,7 +38,8 @@ export function buildIndex(conversations: Conversation[]): SearchIndex {
   return {
     entries: conversations.map((c) => ({
       conversation: c,
-      title: c.title.toLowerCase(),
+      // The project name counts as part of the title, so typing it finds the project's conversations.
+      title: (c.project ? `${c.title}\n${c.project}` : c.title).toLowerCase(),
       messages: c.messages.map((m) => m.text.toLowerCase()),
     })),
   };

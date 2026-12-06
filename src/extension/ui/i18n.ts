@@ -9,6 +9,8 @@ const STRINGS = {
   sync: ["Sync now", "立即同步"],
   howApi: ["Full history, synced from your signed-in tab", "完整历史，从你已登录的标签页同步"],
   howDom: ["Saved as you open each chat on gemini.google.com", "在 gemini.google.com 打开对话时自动保存"],
+  sourceSynced: ["Full history · last synced {when}", "完整历史 · 上次同步 {when}"],
+  sourceFailed: ["Sync failed on {when}: {error}", "{when} 同步失败：{error}"],
   howCli: ["Run the pack command, then import the bundle", "运行 pack 命令，然后导入生成的文件"],
   importHelp: [
     "Import accepts: a ChatTrove bundle (.ndjson or .ndjson.gz written by the pack command), an official ChatGPT or Claude conversations.json, or a raw Claude Code / Codex .jsonl session.",

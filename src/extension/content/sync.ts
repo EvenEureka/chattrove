@@ -7,12 +7,17 @@ export interface Head {
   updatedAt?: number;
 }
 
+/** A list of heads; `partial` names a part of the history that could not be listed this time. */
+export type Heads = Head[] & { partial?: string };
+
 export interface SiteAdapter {
   source: Source;
   /** Every conversation the account has, newest first if the site allows. */
-  list(): Promise<Head[]>;
+  list(): Promise<Heads>;
   /** One full conversation, or null when it has no readable text. */
   fetch(nativeId: string): Promise<Conversation | null>;
+  /** After `list()`: `nativeId → project name` for conversations that belong to a project. */
+  projects?(): Record<string, string>;
 }
 
 /** A sync that finds nothing new costs one list call, so it can run often. */
@@ -77,6 +82,8 @@ export async function runSync(adapter: SiteAdapter): Promise<void> {
     const emptyKey = `empty:${source}`;
     const empty = ((await chrome.storage.local.get(emptyKey))[emptyKey] ?? {}) as Record<string, number>;
     const heads = await adapter.list();
+    // An account that had conversations and now lists none means the site changed, not that the history is gone.
+    if (heads.length === 0 && Object.keys(known).length > 0) throw new Error("the site returned an empty list");
     const todo = heads.filter((h) => {
       const have = known[h.nativeId] ?? empty[h.nativeId];
       return have === undefined || (h.updatedAt !== undefined && h.updatedAt > have + 1000);
@@ -94,6 +101,8 @@ export async function runSync(adapter: SiteAdapter): Promise<void> {
     };
 
     let next = 0;
+    let failed = 0;
+    let lastFailure = "";
     const worker = async () => {
       while (next < todo.length) {
         const head = todo[next++];
@@ -109,6 +118,8 @@ export async function runSync(adapter: SiteAdapter): Promise<void> {
           }
         } catch (e) {
           console.warn("[ChatTrove] skipped", head.nativeId, e);
+          failed++;
+          lastFailure = String(e instanceof Error ? e.message : e);
         }
         done++;
         if (batch.length >= BATCH) await flush();
@@ -118,8 +129,14 @@ export async function runSync(adapter: SiteAdapter): Promise<void> {
     };
     await Promise.all(Array.from({ length: PARALLEL }, worker));
     await flush();
+    // Conversations stored before their project was known get its name now.
+    const projects = adapter.projects?.();
+    if (projects && Object.keys(projects).length) await send({ type: "label", source, projects });
     await chrome.storage.local.set({ [`lastSync:${source}`]: Date.now(), [emptyKey]: empty });
-    await report("done");
+    // Say so when it did not all work: many conversations unreadable, or part of the history not listed.
+    if (failed >= 3 && failed * 2 >= total) await report("error", `${failed} of ${total} conversations could not be read (${lastFailure})`);
+    else if (heads.partial) await report("error", `${heads.partial} could not be listed`);
+    else await report("done");
   } catch (e) {
     console.warn("[ChatTrove] sync failed", e);
     await report("error", String(e instanceof Error ? e.message : e));

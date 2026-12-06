@@ -3,7 +3,7 @@ import { importText } from "../../core/importer.ts";
 import { buildIndex, highlightRanges, parseQuery, search, type SearchIndex, type SearchResult } from "../../core/search.ts";
 import { type Conversation, type Source, SOURCE_LABEL, SOURCES } from "../../core/types.ts";
 import { allConversations, clearAll, putConversations } from "../db.ts";
-import { type Msg, type QueryReply, type SemanticStatus, SITE } from "../messages.ts";
+import { type LocalLink, type LocalStatus, type Msg, type QueryReply, type SemanticStatus, SITE } from "../messages.ts";
 import { appendMarked, el, fmtDate, resumeCommand } from "./common.ts";
 import { type Key, locale, t } from "./i18n.ts";
 
@@ -323,6 +323,50 @@ async function importFiles(files: File[]): Promise<void> {
   statusEl.textContent = lines.join(" · ");
   await reload();
 }
+
+// ---------- local sessions ----------
+
+const localUrl = $<HTMLInputElement>("localUrl");
+const localToken = $<HTMLInputElement>("localToken");
+const localState = $("localState");
+
+function showLocal(st: LocalStatus | null | undefined): void {
+  localState.classList.toggle("failed", st?.state === "error");
+  const when = st ? new Date(st.at).toLocaleTimeString(locale) : "";
+  localState.textContent = !st
+    ? t("localOff")
+    : st.state === "done"
+      ? t("localDone", { n: st.saved, when })
+      : st.state === "offline"
+        ? t("localOffline", { when })
+        : st.state === "error"
+          ? t("localError", { error: st.error ?? "?" })
+          : "…";
+}
+
+async function connectLocal(): Promise<void> {
+  const link: LocalLink = { url: localUrl.value.trim() || "http://127.0.0.1:8765", token: localToken.value.trim() };
+  // A new address or token starts from the beginning.
+  await chrome.storage.local.remove(["lastSync:local", "sync:local"]);
+  await chrome.storage.local.set({ local: link });
+  localState.textContent = "…";
+  showLocal((await chrome.runtime.sendMessage({ type: "pullLocal" } satisfies Msg).catch(() => null)) as LocalStatus | null);
+}
+
+void chrome.storage.local.get(["local", "sync:local"]).then((v) => {
+  const link = v.local as LocalLink | undefined;
+  if (link) {
+    localUrl.value = link.url;
+    localToken.value = link.token;
+  }
+  showLocal(link ? (v["sync:local"] as LocalStatus | undefined) : null);
+});
+$("localTitle").textContent = t("localTitle");
+localUrl.placeholder = t("localUrl");
+localToken.placeholder = t("localToken");
+$("localBtn").textContent = t("localConnect");
+$("localHelp").textContent = t("localHelp");
+$("localBtn").onclick = () => void connectLocal();
 
 // ---------- wiring ----------
 

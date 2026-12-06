@@ -1,4 +1,4 @@
-// Builds the browser extension into dist/extension and the pack CLI into dist/chattrove-pack.mjs.
+// Builds the browser extension into dist/extension and the command-line tool into dist/chattrove.mjs.
 import { build } from "esbuild";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
@@ -26,8 +26,8 @@ await build({
   platform: "node",
   target: "node20",
   format: "esm",
-  entryPoints: ["src/cli/pack.ts"],
-  outfile: "dist/chattrove-pack.mjs",
+  entryPoints: ["src/cli/chattrove.ts"],
+  outfile: "dist/chattrove.mjs",
   logLevel: "warning",
 });
 

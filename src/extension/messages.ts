@@ -22,6 +22,8 @@ export type Msg =
   | { type: "engine.setSemantic"; on: boolean }
   /** engine → pages: progress of the model download or of indexing. */
   | { type: "engine.status"; status: SemanticStatus }
+  /** page → background: pull local coding sessions from `chattrove serve` now. */
+  | { type: "pullLocal" }
   /** search page → content script: sync now. */
   | { type: "sync" };
 
@@ -62,4 +64,18 @@ export interface QueryReply {
   hits: Hit[];
   counts: Record<Source, number>;
   semantic: SemanticStatus;
+}
+
+/** Where `chattrove serve` listens, as the user entered it in the Library page. */
+export interface LocalLink {
+  url: string;
+  token: string;
+}
+
+export interface LocalStatus {
+  /** "offline": the server is not running or not reachable, which is normal when the machine is away. */
+  state: "running" | "done" | "offline" | "error";
+  at: number;
+  saved: number;
+  error?: string;
 }

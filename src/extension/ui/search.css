@@ -159,3 +159,5 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 2px; pad
 .semantic #semanticState { margin-left: 10px; }
 .handoff button { padding: 2px 8px; font-size: 12px; margin-left: 4px; }
 .source-row .how.failed { color: var(--danger); }
+.local input { font: inherit; font-size: 13px; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; margin-right: 6px; width: 190px; }
+.local #localState.failed { color: var(--danger); }

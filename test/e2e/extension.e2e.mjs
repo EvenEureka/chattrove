@@ -2,7 +2,7 @@
 // load it, import a bundle, search, open a result. Run with `npm run e2e`.
 // Needs Chromium: set CHROME_PATH, or have Playwright's Chromium installed.
 import assert from "node:assert/strict";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -244,6 +244,33 @@ try {
   for (const p of context.pages()) if (p.url().startsWith("https://claude.ai/") || p.url().startsWith("chrome-error://")) await p.close();
   if (popup.isClosed()) popup = await newPopup();
   await popup.goto(`chrome-extension://${id}/ui/popup.html`);
+
+  // ---------- local coding sessions, pulled from `chattrove serve` ----------
+  {
+    const { serve } = await import("../../src/cli/serve.ts");
+    const dir = mkdtempSync(join(tmpdir(), "chattrove-serve-"));
+    mkdirSync(join(dir, "claude", "p"), { recursive: true });
+    const line = (role, text) => JSON.stringify({ type: role, sessionId: "served-1", cwd: "/work/demo", timestamp: "2026-12-01T10:00:00Z", message: { role, content: text } });
+    writeFileSync(join(dir, "claude", "p", "served-1.jsonl"), [line("user", "how do I rebase onto main without losing the stash"), line("assistant", "stash, rebase, then pop")].join("\n"));
+    const token = "e2e-token-not-a-real-secret";
+    const server = await serve({ port: 0, token, claudeDir: join(dir, "claude") });
+    const address = `http://127.0.0.1:${server.address().port}`;
+    if (await page.isHidden("#panel")) await page.click("#manage");
+    // A wrong token is reported, not ignored.
+    await page.fill("#localUrl", address);
+    await page.fill("#localToken", "wrong");
+    await page.click("#localBtn");
+    await page.waitForSelector("#localState.failed");
+    assert.equal(await worker.evaluate(() => chrome.action.getBadgeText({})), "!");
+    await page.fill("#localToken", token);
+    await page.click("#localBtn");
+    await page.waitForFunction(() => /Connected|已连接/.test(document.querySelector("#localState")?.textContent ?? ""));
+    assert.equal(await worker.evaluate(() => chrome.action.getBadgeText({})), "");
+    await popup.fill("#q", "rebase stash");
+    await popup.waitForFunction(() => document.querySelector("#results li .r-title")?.textContent?.startsWith("how do I rebase"));
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 
   // ---------- search by meaning ----------
   if (process.env.SEMANTIC) {

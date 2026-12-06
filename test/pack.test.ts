@@ -51,7 +51,7 @@ test("pack turns session directories into a bundle the importer reads back", asy
 
     const out = join(dir, "bundle.ndjson.gz");
     const summary = await pack({ out, claudeDir: join(dir, "claude"), codexDir: join(dir, "codex") });
-    assert.deepEqual(summary, { claudeCode: 1, codex: 1, skippedSubagents: 1, skippedAutomated: 1, messages: 4 });
+    assert.deepEqual(summary, { claudeCode: 1, codex: 1, skippedSubagents: 1, skippedAutomated: 1, messages: 4, parsed: 5 });
 
     const result = importText("bundle.ndjson", gunzipSync(await readFile(out)).toString("utf8"));
     assert.equal(result.kind, "bundle");

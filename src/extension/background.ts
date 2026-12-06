@@ -1,5 +1,6 @@
 import { knownFor, putConversations, setProjects } from "./db.ts";
-import type { Msg } from "./messages.ts";
+import { importText } from "../core/importer.ts";
+import type { LocalLink, LocalStatus, Msg } from "./messages.ts";
 
 const PAGE = "ui/search.html";
 
@@ -57,6 +58,10 @@ chrome.runtime.onMessage.addListener((msg: Msg, _sender, sendResponse) => {
     if (msg.state !== "running") void showBadge();
     return false;
   }
+  if (msg.type === "pullLocal") {
+    pullLocal().then((status) => sendResponse(status));
+    return true;
+  }
   if (msg.type === "ensureEngine") {
     ensureEngine()
       .then(() => sendResponse({ ok: true }))
@@ -88,7 +93,7 @@ chrome.runtime.onStartup.addListener(() => void ensureEngine());
 
 /** A red mark on the toolbar icon while the last sync of any site failed, so a silent break does not go unnoticed. */
 async function showBadge(): Promise<void> {
-  const keys = ["sync:chatgpt", "sync:claude", "sync:gemini"];
+  const keys = ["sync:chatgpt", "sync:claude", "sync:gemini", "sync:local"];
   const stored = await chrome.storage.local.get(keys);
   const failing = keys.filter((k) => (stored[k] as { state?: string } | undefined)?.state === "error");
   await chrome.action.setBadgeBackgroundColor({ color: "#a32d2d" });
@@ -96,3 +101,56 @@ async function showBadge(): Promise<void> {
   await chrome.action.setTitle({ title: failing.length ? `ChatTrove: sync failing (${failing.map((k) => k.slice(5)).join(", ")})` : "ChatTrove" });
 }
 chrome.runtime.onStartup.addListener(() => void showBadge());
+
+// ---------- local coding sessions ----------
+
+/**
+ * Claude Code and Codex sessions live in files the browser cannot read.
+ * `chattrove serve` hands them over on the loopback address; this asks it
+ * every few minutes for what changed since the last time.
+ */
+let pulling: Promise<LocalStatus | null> | null = null;
+function pullLocal(): Promise<LocalStatus | null> {
+  pulling ??= doPullLocal().finally(() => (pulling = null));
+  return pulling;
+}
+
+async function doPullLocal(): Promise<LocalStatus | null> {
+  const stored = await chrome.storage.local.get(["local", "lastSync:local"]);
+  const link = stored.local as LocalLink | undefined;
+  if (!link?.url || !link.token) return null;
+  const finish = async (status: LocalStatus) => {
+    await chrome.storage.local.set({ "sync:local": status });
+    await showBadge();
+    return status;
+  };
+  let res: Response;
+  try {
+    const since = Number(stored["lastSync:local"] ?? 0);
+    res = await fetch(`${link.url.replace(/\/+$/, "")}/sessions?since=${since}`, { headers: { Authorization: `Bearer ${link.token}` }, cache: "no-store" });
+  } catch {
+    return finish({ state: "offline", at: Date.now(), saved: 0 });
+  }
+  if (!res.ok) return finish({ state: "error", at: Date.now(), saved: 0, error: res.status === 401 ? "wrong token" : `HTTP ${res.status}` });
+  try {
+    const text = await res.text();
+    const result = importText("local.ndjson", text);
+    if (result.kind !== "bundle") return finish({ state: "error", at: Date.now(), saved: 0, error: "not a ChatTrove server" });
+    for (let i = 0; i < result.conversations.length; i += 200) {
+      const part = result.conversations.slice(i, i + 200);
+      await putConversations(part);
+      chrome.runtime.sendMessage({ type: "changed", ids: part.map((c) => c.id) } satisfies Msg).catch(() => {});
+    }
+    // The server says when it started reading; anything changed after that is picked up next time.
+    const now = Number(JSON.parse(text.slice(0, text.indexOf("\n"))).now) || Date.now();
+    await chrome.storage.local.set({ "lastSync:local": now });
+    return finish({ state: "done", at: Date.now(), saved: result.conversations.length });
+  } catch (e) {
+    return finish({ state: "error", at: Date.now(), saved: 0, error: String(e instanceof Error ? e.message : e) });
+  }
+}
+
+chrome.alarms.create("pullLocal", { periodInMinutes: 5, delayInMinutes: 0.2 });
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "pullLocal") void pullLocal();
+});

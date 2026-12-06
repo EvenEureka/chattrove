@@ -1,10 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (2026-12-06)
 
-- README rewritten with a recorded demo and screenshots (`scripts/demo-shots.mjs`, `scripts/demo-gif.py`, made-up data); Chinese README in `README.zh-CN.md`.
+- MCP server: `chattrove mcp` lets an AI tool (Claude Code, Cursor, Codex) search and read past conversations through three tools, `search_conversations`, `get_conversation` and `list_recent_conversations`. Checked with the official MCP client library (connect, list tools, call each tool, ping, close). Not yet tried inside Claude Code or Cursor themselves.
+- Web chats on the command line: with **Also share my web chats** ticked (Library → Sources → Local sessions; off by default), the extension hands ChatGPT, Claude, Gemini, DeepSeek and Kimi conversations to `chattrove serve`, which keeps them in a local file. `chattrove search` and the MCP server then cover every assistant, not only coding sessions.
+- Releases are built by GitHub Actions on every version tag: the extension as a zip and the command-line tool as one file. Installing no longer needs Node.
+- README rewritten with a recorded demo and screenshots (made-up data; `scripts/demo-shots.mjs`, `scripts/demo-gif.py`); Chinese README in `README.zh-CN.md`.
+- For contributors: `CONTRIBUTING.md`, a step-by-step guide to adding a site (`docs/ADDING_A_SITE.md`), adapter and parser templates, issue templates, and a workflow that runs the type check, the tests and the build on every push.
 - The popup shows at most three results found by meaning.
-- GitHub Actions runs the type check, the unit tests and the build on every push.
 
 ## 0.7.0 (2026-12-06)
 

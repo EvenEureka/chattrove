@@ -19,10 +19,14 @@ Everything is stored in the extension's own storage (IndexedDB) inside your brow
 | To | When | What is sent |
 |---|---|---|
 | chatgpt.com, claude.ai, gemini.google.com, chat.deepseek.com, www.kimi.com, www.kimi.ai | While a tab of that site is open | Requests for your own history, with your existing sign-in. Nothing from other sites. |
-| 127.0.0.1 / localhost | Only after you set up Local sessions | The token you entered. |
+| 127.0.0.1 / localhost | Only after you set up Local sessions | The token you entered; your web conversations too, if you ticked sharing. |
 | huggingface.co | Only if you turn on Search by meaning, once | A download of a public model file (about 118 MB). No conversation text and no query is sent; the model then runs inside the browser. |
 
 There is no analytics, no telemetry and no remote code.
+
+## Sharing web chats with your own machine (optional)
+
+If you tick **Also share my web chats** under Local sessions, the extension sends your web conversations to the `chattrove serve` program you connected, which writes them to a file on the machine where it runs, so that terminal search and the MCP server can read them. This is off by default. If you reach that program through an SSH tunnel, the file is on the remote machine.
 
 ## "Continue in another assistant"
 

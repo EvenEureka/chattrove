@@ -64,6 +64,9 @@ The original conversation opens scrolled to the message that matched, highlighte
 ### 🧠 Search by meaning
 Remember the idea and not the words? Turn on the built-in multilingual model and ask in your own words. It runs inside your browser.
 
+### 🤖 A memory your AI tools can read (MCP)
+`chattrove mcp` lets Claude Code, Cursor or Codex search and read what you discussed with *any* assistant. "Find where I worked out the retry bug with ChatGPT" becomes a tool call.
+
 ### 💻 Coding sessions too
 `chattrove search` finds a Claude Code or Codex session from the terminal and prints the command that resumes it. `chattrove serve` feeds them to the extension automatically.
 
@@ -107,17 +110,10 @@ Each assistant was checked against a real signed-in account (Kimi on kimi.ai); t
 
 ## 🚀 Quick start
 
-Requires Node 22.18 or newer and a Chromium browser (Chrome, Edge, Brave, Arc).
+Works in Chromium browsers (Chrome, Edge, Brave, Arc).
 
-```bash
-git clone https://github.com/EvenEureka/chattrove.git
-```
-
-```bash
-cd chattrove && npm install && npm run build
-```
-
-Open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked** and pick the `dist/extension` folder.
+1. Download `chattrove-extension-<version>.zip` from the [latest release](https://github.com/EvenEureka/chattrove/releases/latest) and unzip it.
+2. Open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked** and pick the unzipped folder.
 
 That is all. Keep your AI tabs open once and the history syncs by itself: a few minutes for several hundred conversations the first time, seconds afterwards.
 
@@ -137,20 +133,39 @@ Search tips: every word must appear; put a phrase in `"quotes"`; Chinese needs n
 
 **When sync breaks** (the sites change their internals from time to time) the toolbar icon shows a red mark and the Library page says which site and why. It never fails quietly.
 
+<details>
+<summary>Build from source instead</summary>
+
+Requires Node 22.18 or newer.
+
+```bash
+git clone https://github.com/EvenEureka/chattrove.git
+```
+
+```bash
+cd chattrove && npm install && npm run build
+```
+
+Load `dist/extension` as above. The command-line tool is `dist/chattrove.mjs`.
+
+</details>
+
 ## 💻 Coding sessions (Claude Code, Codex)
 
 These live as files on the machine where you ran them. Sessions run by subagents or scripts are skipped; what is left is what you typed.
 
+The command-line tool is one file, `chattrove.mjs`, on the [release page](https://github.com/EvenEureka/chattrove/releases/latest). It needs Node 20 or newer and nothing else.
+
 Search from the terminal, nothing to set up:
 
 ```bash
-node dist/chattrove.mjs search qsub Eqw
+node chattrove.mjs search qsub Eqw
 ```
 
 Have them in the extension next to your web chats:
 
 ```bash
-node dist/chattrove.mjs serve
+node chattrove.mjs serve
 ```
 
 It prints an address and a token; enter both in Library → Sources → Local sessions. The extension asks for new sessions every five minutes. The server listens on `127.0.0.1` only. Sessions on a remote machine? Forward the port first:
@@ -158,6 +173,24 @@ It prints an address and a token; enter both in Library → Sources → Local se
 ```bash
 ssh -L 8765:127.0.0.1:8765 your-host
 ```
+
+## 🤖 Give your AI tools your chat history (MCP)
+
+`chattrove mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. An AI tool that connects to it gets three tools: `search_conversations`, `get_conversation` and `list_recent_conversations`. It reads local files only.
+
+Claude Code:
+
+```bash
+claude mcp add chattrove -- node /path/to/chattrove.mjs mcp
+```
+
+Cursor, Codex and other clients that take a JSON entry:
+
+```json
+{ "mcpServers": { "chattrove": { "command": "node", "args": ["/path/to/chattrove.mjs", "mcp"] } } }
+```
+
+Out of the box it covers Claude Code and Codex sessions. To include your web chats (ChatGPT, Claude, Gemini, DeepSeek, Kimi), keep `chattrove serve` running and tick **Also share my web chats** under Library → Sources → Local sessions. The extension then writes them to a file on that machine (`~/.local/share/chattrove/library.ndjson`), which the MCP server and `chattrove search` read. It is off until you tick it.
 
 ## 🔒 Privacy
 
@@ -208,6 +241,7 @@ npm run e2e
 
 ## 🗺️ Roadmap
 
+- [x] MCP server
 - [ ] Chrome Web Store release
 - [ ] Yuanbao, MiniMax, Doubao, Qwen
 - [ ] Firefox

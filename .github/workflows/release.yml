@@ -1,0 +1,33 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Package
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          (cd dist/extension && zip -qr "../../chattrove-extension-${VERSION}.zip" .)
+          cp dist/chattrove.mjs chattrove.mjs
+          # The changelog section of this version becomes the release notes.
+          awk -v v="## ${VERSION} " 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" "chattrove-extension-${VERSION}.zip" chattrove.mjs \
+            --title "ChatTrove ${VERSION}" --notes-file notes.md

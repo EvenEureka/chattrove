@@ -1,6 +1,6 @@
 {
   "name": "chattrove",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "One search box for every AI conversation you have had: ChatGPT, Claude, Gemini, Claude Code, Codex.",
   "type": "module",
   "private": true,

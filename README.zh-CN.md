@@ -64,6 +64,9 @@
 ### 🧠 按意思搜索
 只记得大概意思、不记得原话？打开内置的多语言模型，用自己的话去问。模型在浏览器本地运行。
 
+### 🤖 让你的 AI 工具读到这份记忆（MCP）
+`chattrove mcp` 让 Claude Code、Cursor、Codex 能搜索并阅读你和**任何**助手聊过的内容。“帮我找找我和 ChatGPT 讨论重试 bug 的那次”变成一次工具调用。
+
 ### 💻 编程会话也能搜
 `chattrove search` 在终端里搜 Claude Code 和 Codex 会话，并给出恢复命令；`chattrove serve` 让插件自动拉取它们。
 
@@ -107,17 +110,10 @@
 
 ## 🚀 快速开始
 
-需要 Node 22.18 以上和 Chromium 内核浏览器（Chrome、Edge、Brave、Arc）。
+支持 Chromium 内核浏览器（Chrome、Edge、Brave、Arc）。
 
-```bash
-git clone https://github.com/EvenEureka/chattrove.git
-```
-
-```bash
-cd chattrove && npm install && npm run build
-```
-
-打开 `chrome://extensions`，打开**开发者模式**，点**加载已解压的扩展程序**，选择 `dist/extension` 文件夹。
+1. 在[最新 Release](https://github.com/EvenEureka/chattrove/releases/latest) 下载 `chattrove-extension-<版本>.zip` 并解压。
+2. 打开 `chrome://extensions`，打开**开发者模式**，点**加载已解压的扩展程序**，选择解压出的文件夹。
 
 这样就装好了。把你常用的 AI 标签页打开一次，历史会自动同步：几百条对话首次需要几分钟，之后每次只要几秒。
 
@@ -137,20 +133,39 @@ cd chattrove && npm install && npm run build
 
 **同步出问题时**（这些网站会不时改内部接口），工具栏图标出现红色标记，对话库页面写明是哪个站、什么原因，不会悄悄失败。
 
+<details>
+<summary>从源码构建</summary>
+
+需要 Node 22.18 以上。
+
+```bash
+git clone https://github.com/EvenEureka/chattrove.git
+```
+
+```bash
+cd chattrove && npm install && npm run build
+```
+
+按上面的方法加载 `dist/extension`。命令行工具是 `dist/chattrove.mjs`。
+
+</details>
+
 ## 💻 编程会话（Claude Code、Codex）
 
 它们以文件形式存在你运行它们的机器上。子智能体和脚本跑出来的会话会被跳过，留下的是你自己敲的。
 
+命令行工具只有一个文件 `chattrove.mjs`，在 [Release 页面](https://github.com/EvenEureka/chattrove/releases/latest)下载，只需要 Node 20 以上。
+
 在终端里直接搜，无需任何设置：
 
 ```bash
-node dist/chattrove.mjs search qsub Eqw
+node chattrove.mjs search qsub Eqw
 ```
 
 让它们和网页对话一起出现在插件里：
 
 ```bash
-node dist/chattrove.mjs serve
+node chattrove.mjs serve
 ```
 
 它会打印一个地址和一个令牌，填进 对话库 → 来源 → 本机会话。插件每 5 分钟拉取一次新会话。服务只监听 `127.0.0.1`。会话在远程机器上？先转发端口：
@@ -158,6 +173,24 @@ node dist/chattrove.mjs serve
 ```bash
 ssh -L 8765:127.0.0.1:8765 your-host
 ```
+
+## 🤖 把聊天历史交给你的 AI 工具（MCP）
+
+`chattrove mcp` 是一个 [Model Context Protocol](https://modelcontextprotocol.io) 服务。连接它的 AI 工具会得到三个工具：`search_conversations`、`get_conversation`、`list_recent_conversations`。它只读本机文件。
+
+Claude Code：
+
+```bash
+claude mcp add chattrove -- node /path/to/chattrove.mjs mcp
+```
+
+Cursor、Codex 等使用 JSON 配置的客户端：
+
+```json
+{ "mcpServers": { "chattrove": { "command": "node", "args": ["/path/to/chattrove.mjs", "mcp"] } } }
+```
+
+默认覆盖 Claude Code 和 Codex 会话。要把网页对话（ChatGPT、Claude、Gemini、DeepSeek、Kimi）也包括进来，保持 `chattrove serve` 运行，并在 对话库 → 来源 → 本机会话 里勾选**同时共享网页对话**。插件会把它们写到那台机器上的一个文件（`~/.local/share/chattrove/library.ndjson`），MCP 服务和 `chattrove search` 都从这里读。不勾选就不会共享。
 
 ## 🔒 隐私
 
@@ -208,6 +241,7 @@ npm run e2e
 
 ## 🗺️ 路线图
 
+- [x] MCP 服务
 - [ ] 上架 Chrome 应用商店
 - [ ] 腾讯元宝、MiniMax、豆包、通义千问
 - [ ] Firefox

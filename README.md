@@ -1,147 +1,223 @@
+<div align="center">
+
+<img src="docs/assets/logo.png" width="96" alt="ChatTrove logo">
+
 # ChatTrove
 
-One search box for every conversation you have had with an AI.
+### One search box for every conversation you ever had with an AI.
 
-You remember discussing something with an AI, but not with which one. ChatTrove
-collects your conversations from ChatGPT, Claude, Gemini, DeepSeek, Kimi, Claude Code and Codex
-into one local library in your browser and searches all of them at once.
-Nothing is uploaded anywhere.
+<p>
+  <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-中文说明见[下方](#中文说明)。
+<p>
+  <a href="https://github.com/EvenEureka/chattrove/stargazers"><img src="https://img.shields.io/github/stars/EvenEureka/chattrove?style=flat&logo=github&color=b4532a" alt="GitHub stars"></a>
+  <a href="https://github.com/EvenEureka/chattrove/actions/workflows/ci.yml"><img src="https://github.com/EvenEureka/chattrove/actions/workflows/ci.yml/badge.svg?branch=main" alt="tests"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/github/v/tag/EvenEureka/chattrove?label=version&color=2f7d6b" alt="version"></a>
+  <img src="https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white" alt="Chrome Manifest V3">
+  <img src="https://img.shields.io/badge/data-100%25%20local-0f8a6c" alt="100% local">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+</p>
 
-## What it covers
+<p>
+  <img src="https://img.shields.io/badge/ChatGPT-0f8a6c?style=for-the-badge" alt="ChatGPT">
+  <img src="https://img.shields.io/badge/Claude-c2622d?style=for-the-badge" alt="Claude">
+  <img src="https://img.shields.io/badge/Gemini-3b6fd9?style=for-the-badge" alt="Gemini">
+  <img src="https://img.shields.io/badge/DeepSeek-4d6bfe?style=for-the-badge" alt="DeepSeek">
+  <img src="https://img.shields.io/badge/Kimi-2f7d6b?style=for-the-badge" alt="Kimi">
+  <img src="https://img.shields.io/badge/Claude%20Code-8a4fc2?style=for-the-badge" alt="Claude Code">
+  <img src="https://img.shields.io/badge/Codex-4a5560?style=for-the-badge" alt="Codex">
+</p>
 
-| Assistant | How conversations get in | Whole history |
-|---|---|---|
-| ChatGPT (web), including Projects | Synced from your signed-in tab | Yes |
-| Claude (web) | Synced from your signed-in tab | Yes |
-| Gemini (web) | Synced from your signed-in tab | Yes |
-| DeepSeek (web) | Synced from your signed-in tab | Yes |
-| Kimi (www.kimi.com and www.kimi.ai) | Synced from your signed-in tab | Yes |
-| Claude Code | Pulled from `chattrove serve`, or searched in the terminal | Yes |
-| Codex | Pulled from `chattrove serve`, or searched in the terminal | Yes |
+<img src="docs/assets/demo.gif" width="880" alt="Press the shortcut, type what you remember, press Enter: ChatTrove opens the original conversation at the matching sentence">
 
-Official `conversations.json` exports from ChatGPT and Claude can also be imported.
+<sub>Recorded from the real extension with made-up conversations, on a stand-in chat page.</sub>
 
-## Install (from source)
+</div>
 
-Requires Node 22.18 or newer.
+## 🤔 The problem
+
+You asked an AI about this months ago. The answer was good. Which AI was it?
+
+So you open ChatGPT and scroll. Then Claude. Then Gemini, DeepSeek, Kimi. Each has its own history, its own search, and none of them knows about the others. The coding sessions in your terminal are not searchable at all.
+
+**ChatTrove puts every one of those conversations behind a single search box, and takes you back to the exact sentence.**
+
+## ✨ What you get
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🔎 One box, every AI
+`Alt+Shift+F`, type a few words, `Enter`. Results from seven assistants come back together, colour-coded by where they happened.
+
+### 🎯 Lands on the sentence
+The original conversation opens scrolled to the message that matched, highlighted. It works on pages that only render what is on screen, by walking the conversation until the message appears.
+
+### 🔁 Carry a chat to another AI
+`Alt+1…5` opens a new chat in ChatGPT, Claude, Gemini, DeepSeek or Kimi with the conversation you found written into the message box. You press send.
+
+</td>
+<td width="50%" valign="top">
+
+### 🧠 Search by meaning
+Remember the idea and not the words? Turn on the built-in multilingual model and ask in your own words. It runs inside your browser.
+
+### 💻 Coding sessions too
+`chattrove search` finds a Claude Code or Codex session from the terminal and prints the command that resumes it. `chattrove serve` feeds them to the extension automatically.
+
+### 🔒 Nothing leaves your computer
+No account, no server, no analytics. The library lives in your browser profile and one button deletes it.
+
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/meaning.png" alt="Search by meaning: a question in other words finds the right conversations"></td>
+<td width="50%"><img src="docs/assets/jump.png" alt="The original page, scrolled to the matching message and highlighted"></td>
+</tr>
+<tr>
+<td align="center"><sub><b>Search by meaning.</b> None of the words typed occur in these conversations.</sub></td>
+<td align="center"><sub><b>Jump to the sentence.</b> The match is outlined in the original page.</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/assets/library.png" alt="The Library page: results on the left, the full conversation on the right"></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><sub><b>The Library page.</b> Read a whole conversation without leaving the search.</sub></td>
+</tr>
+</table>
+
+## 🧩 Supported assistants
+
+| Assistant | Full history | Jump to sentence | Continue here | How it gets in |
+|---|:---:|:---:|:---:|---|
+| ChatGPT (incl. Projects) | ✅ | ✅ | ✅ | automatic, from your signed-in tab |
+| Claude | ✅ | ✅ | ✅ | automatic, from your signed-in tab |
+| Gemini | ✅ | ✅ | ✅ | automatic, from your signed-in tab |
+| DeepSeek | ✅ | ✅ | ✅ | automatic, from your signed-in tab |
+| Kimi (kimi.com, kimi.ai) | ✅ | ✅ | ✅ | automatic, from your signed-in tab |
+| Claude Code | ✅ | resume command | — | `chattrove serve` or terminal search |
+| Codex | ✅ | resume command | — | `chattrove serve` or terminal search |
+
+Each assistant was checked against a real signed-in account (Kimi on kimi.ai); the numbers are in the [changelog](CHANGELOG.md). Next on the list: Yuanbao, MiniMax, Doubao. [Adding a site](#-add-your-favourite-ai) takes one small file.
+
+## 🚀 Quick start
+
+Requires Node 22.18 or newer and a Chromium browser (Chrome, Edge, Brave, Arc).
 
 ```bash
-npm install
+git clone https://github.com/EvenEureka/chattrove.git
 ```
 
 ```bash
-npm run build
+cd chattrove && npm install && npm run build
 ```
 
-Then in Chrome: open `chrome://extensions`, turn on **Developer mode**, choose
-**Load unpacked**, and select the `dist/extension` folder.
+Open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked** and pick the `dist/extension` folder.
 
-## Use
+That is all. Keep your AI tabs open once and the history syncs by itself: a few minutes for several hundred conversations the first time, seconds afterwards.
 
-Press **Alt+Shift+F** (or click the ChatTrove icon), type, press **Enter**.
+## ⌨️ Using it
 
-| Key | What it does |
+| Key | What happens |
 |---|---|
-| Enter | Go back to the original conversation, scrolled to the message that matched. For a Claude Code or Codex session, copy its resume command. |
-| Ctrl/Cmd + Enter | Read the conversation in the Library page. |
-| Alt + 1 … 5 | Continue the conversation in ChatGPT / Claude / Gemini / DeepSeek / Kimi: a new chat opens with it written in the message box. Nothing is sent until you press send. |
-| Up / Down | Move through results. |
+| `Alt+Shift+F` | Open the search box from any page |
+| `Enter` | Go to the original conversation, at the matching message. For a coding session, copy its resume command |
+| `Ctrl/⌘ + Enter` | Read the conversation in the Library page |
+| `Alt + 1…5` | Continue it in ChatGPT / Claude / Gemini / DeepSeek / Kimi |
+| `↑` `↓` | Move through results |
 
-Every word must appear in the conversation; put a phrase in `"quotes"` to match
-it exactly; a ChatGPT project's name finds its conversations; the coloured dots
-at the bottom switch assistants on and off.
+Search tips: every word must appear; put a phrase in `"quotes"`; Chinese needs no word segmentation; a ChatGPT project's name finds its conversations; the coloured dots switch assistants on and off.
 
-**Sync** needs nothing from you. It starts when you install the extension with
-the chat sites open, and again each time you visit them. The first sync
-downloads your whole history (a few minutes for several hundred conversations);
-later ones only fetch what changed. If a site's sync fails, the toolbar icon
-shows a red mark and the Library page says why.
+**Search by meaning** is off until you ask for it: Library → Sources → turn it on. A 118 MB model downloads once, then everything runs locally.
 
-**Search by meaning** (optional): Library → Sources → turn it on. It downloads a
-118 MB model once and then runs in the browser. Conversations about the same
-thing appear under "About the same thing", after the word matches.
+**When sync breaks** (the sites change their internals from time to time) the toolbar icon shows a red mark and the Library page says which site and why. It never fails quietly.
 
-## Coding sessions (Claude Code, Codex)
+## 💻 Coding sessions (Claude Code, Codex)
 
-These live in files on the machine where you ran them, so a small command-line
-tool reads them. It skips sessions run by subagents or scripts.
+These live as files on the machine where you ran them. Sessions run by subagents or scripts are skipped; what is left is what you typed.
 
-Search from the terminal, with nothing to set up:
+Search from the terminal, nothing to set up:
 
 ```bash
 node dist/chattrove.mjs search qsub Eqw
 ```
 
-Each result comes with the command that resumes it.
-
-To have them in the extension next to the web chats, leave this running:
+Have them in the extension next to your web chats:
 
 ```bash
 node dist/chattrove.mjs serve
 ```
 
-It prints an address and a token; enter both in Library → Sources → Local
-sessions. The extension then asks for new sessions every five minutes. The
-server listens on 127.0.0.1 only. When the sessions are on a remote machine,
-forward the port first:
+It prints an address and a token; enter both in Library → Sources → Local sessions. The extension asks for new sessions every five minutes. The server listens on `127.0.0.1` only. Sessions on a remote machine? Forward the port first:
 
 ```bash
 ssh -L 8765:127.0.0.1:8765 your-host
 ```
 
-`node dist/chattrove.mjs pack` still writes a bundle file to import by hand.
+## 🔒 Privacy
 
-## What is stored
+- No server, no account, no telemetry, no remote code.
+- The extension talks to the AI sites you are signed in to, with your own session, to read your own history. Nothing is sent anywhere else.
+- Stored: what you typed and what the assistant answered. Tool output, hidden reasoning and attachments are left out.
+- "Continue in another AI" only fills the message box. Nothing is sent until you press send.
 
-Only what you typed and what the assistant answered. Tool calls, tool output,
-hidden reasoning and attachments are left out. Everything lives in the
-extension's IndexedDB in your browser profile; **Delete all local data**
-removes it.
+Full policy and the reason for each permission: [PRIVACY.md](PRIVACY.md).
 
-## Development
+## ⚙️ How it works
+
+```mermaid
+flowchart LR
+  subgraph Tabs["Your signed-in tabs"]
+    A[ChatGPT] & B[Claude] & C[Gemini] & D[DeepSeek] & E[Kimi]
+  end
+  F["chattrove serve<br/>Claude Code · Codex"]
+  Tabs -->|"site adapter:<br/>list + fetch what changed"| G[("Local library<br/>IndexedDB")]
+  F -->|"127.0.0.1 + token"| G
+  G --> H["Search engine<br/>word index + optional embeddings"]
+  H --> I["Popup<br/>Alt+Shift+F"]
+  I -->|Enter| J["Original page,<br/>at the sentence"]
+  I -->|"Alt+1…5"| K["New chat in another AI"]
+```
+
+Each site is one adapter with two functions, `list()` and `fetch(id)`, that call the same endpoints the site's own page uses. A shared runner handles incremental sync, rate limits and failure reporting. Design notes: [docs/SPEC.md](docs/SPEC.md).
+
+## 🧑‍💻 Add your favourite AI
+
+A new site is about a hundred lines:
+
+1. an adapter in `src/extension/content/` ([`deepseekAdapter.ts`](src/extension/content/deepseekAdapter.ts) is the shortest example),
+2. a parser in `src/core/parsers/` with a test,
+3. one row in the `SITE` table in [`src/extension/messages.ts`](src/extension/messages.ts), plus the matching lines in `manifest.json` and `build.mjs`.
+
+Jump-to-sentence, continue-here, failure reporting and the UI come for free. Pull requests for Yuanbao, MiniMax, Doubao, Qwen, Grok, Perplexity and Mistral are welcome.
 
 ```bash
 npm test
 ```
 
 ```bash
-npm run typecheck
-```
-
-```bash
 npm run e2e
 ```
 
-`npm run e2e` loads the built extension in headless Chromium (set `CHROME_PATH`
-if Playwright's Chromium is not installed). Design notes are in
-[docs/SPEC.md](docs/SPEC.md).
+`npm run e2e` drives the built extension in headless Chromium, including a simulated sync, a jump, a hand-off and the local server.
 
-## Limits
+## 🗺️ Roadmap
 
-- Sync relies on the endpoints the three web apps use for themselves; they are
-  undocumented and can change. When one does, the red mark appears.
-- Yuanbao (Hunyuan), MiniMax and Doubao are not supported yet. Adding a site takes one adapter file
-  (list conversations, fetch one) plus a row in `src/extension/messages.ts`; see `deepseekAdapter.ts`.
-- Search by meaning indexes on the CPU; a library of several hundred
-  conversations takes minutes the first time.
-- The popup shortcut can be changed at `chrome://extensions/shortcuts`.
-- Chrome and Chromium browsers only.
+- [ ] Chrome Web Store release
+- [ ] Yuanbao, MiniMax, Doubao, Qwen
+- [ ] Firefox
+- [ ] Faster first-time indexing for search by meaning (WebGPU)
+- [ ] Export the whole library as Markdown
 
-Privacy: [PRIVACY.md](PRIVACY.md).
+## ⭐ If it saved you a scroll
 
-## 中文说明
-
-ChatTrove 把你在 ChatGPT、Claude、Gemini、DeepSeek、Kimi、Claude Code、Codex 里的对话汇集到浏览器本地的一个库里，用一个搜索框同时搜索全部对话。数据只保存在本机浏览器，不上传。
-
-- **用法**：按 Alt+Shift+F（或点工具栏图标），输入，回车跳回原对话并滚动到命中的那句话；Ctrl/Cmd+回车在“对话库”页面阅读全文。
-- **在另一个 AI 里继续**：Alt+1…5 分别在 ChatGPT / Claude / Gemini / DeepSeek / Kimi 新开对话，并把找到的对话写进输入框，由你自己按发送。
-- **同步**：不用操作。安装后打开 ChatGPT、Claude、Gemini、DeepSeek、Kimi 就会自动同步全部历史（含 ChatGPT 的 Projects）。同步失败时工具栏图标出现红色标记，“对话库”页面写明原因。
-- **按意思搜索**（可选）：在“对话库 → 来源”里打开，首次下载 118 MB 模型，之后在浏览器本地运行。
-- **Claude Code、Codex**：在保存会话的机器上运行 `node dist/chattrove.mjs search 关键词` 直接在终端里搜；或运行 `node dist/chattrove.mjs serve`，把它打印的地址和令牌填进“对话库 → 来源 → 本机会话”，扩展每 5 分钟自动拉取。会话在远程机器上时先用 `ssh -L 8765:127.0.0.1:8765 主机` 转发端口。
-- **搜索**：按子串匹配，中文不需要分词；多个词要求同时出现；加引号为精确短语。
+Star the repo so the next person with five AI tabs open can find it.
 
 ## License
 
-MIT
+[MIT](LICENSE)

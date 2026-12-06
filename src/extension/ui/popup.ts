@@ -47,7 +47,7 @@ async function run(): Promise<void> {
 
   // Second pass, by meaning: conversations about the same thing that do not contain the words typed.
   if (!semantic.on || q.value.trim().length < 2) return;
-  const more = await ask<{ hits: Hit[] }>({ type: "engine.semantic", q: q.value, sources, exclude: hits.map((h) => h.id), limit: 8 });
+  const more = await ask<{ hits: Hit[] }>({ type: "engine.semantic", q: q.value, sources, exclude: hits.map((h) => h.id), limit: 3 });
   if (mine !== seq || !more?.hits.length) return;
   hits = hits.concat(more.hits);
   render();

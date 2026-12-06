@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- README rewritten with a recorded demo and screenshots (`scripts/demo-shots.mjs`, `scripts/demo-gif.py`, made-up data); Chinese README in `README.zh-CN.md`.
+- The popup shows at most three results found by meaning.
+- GitHub Actions runs the type check, the unit tests and the build on every push.
+
 ## 0.7.0 (2026-12-06)
 
 - Kimi: full-history sync from the signed-in tab on both www.kimi.com and www.kimi.ai (they have separate sign-ins), jump to the matching message, and "continue in Kimi" (Alt+5), which opens on the Kimi address the history was synced from. Checked on a real www.kimi.ai account with one two-turn conversation: listed, all 4 messages read with reasoning left out, link and times correct, all 4 located on the page, the message box accepts the prepared text. Paging through a long list or a long conversation was checked with a page size of 2 on that conversation only; www.kimi.com was not checked (no signed-in session there).

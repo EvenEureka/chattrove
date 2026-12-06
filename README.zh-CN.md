@@ -1,0 +1,223 @@
+<div align="center">
+
+<img src="docs/assets/logo.png" width="96" alt="ChatTrove logo">
+
+# ChatTrove
+
+### 一个搜索框，搜遍你和所有 AI 聊过的每一句话。
+
+<p>
+  <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p>
+  <a href="https://github.com/EvenEureka/chattrove/stargazers"><img src="https://img.shields.io/github/stars/EvenEureka/chattrove?style=flat&logo=github&color=b4532a" alt="GitHub stars"></a>
+  <a href="https://github.com/EvenEureka/chattrove/actions/workflows/ci.yml"><img src="https://github.com/EvenEureka/chattrove/actions/workflows/ci.yml/badge.svg?branch=main" alt="tests"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/github/v/tag/EvenEureka/chattrove?label=version&color=2f7d6b" alt="version"></a>
+  <img src="https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white" alt="Chrome Manifest V3">
+  <img src="https://img.shields.io/badge/data-100%25%20local-0f8a6c" alt="100% local">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/ChatGPT-0f8a6c?style=for-the-badge" alt="ChatGPT">
+  <img src="https://img.shields.io/badge/Claude-c2622d?style=for-the-badge" alt="Claude">
+  <img src="https://img.shields.io/badge/Gemini-3b6fd9?style=for-the-badge" alt="Gemini">
+  <img src="https://img.shields.io/badge/DeepSeek-4d6bfe?style=for-the-badge" alt="DeepSeek">
+  <img src="https://img.shields.io/badge/Kimi-2f7d6b?style=for-the-badge" alt="Kimi">
+  <img src="https://img.shields.io/badge/Claude%20Code-8a4fc2?style=for-the-badge" alt="Claude Code">
+  <img src="https://img.shields.io/badge/Codex-4a5560?style=for-the-badge" alt="Codex">
+</p>
+
+<img src="docs/assets/demo.gif" width="880" alt="按快捷键，输入你记得的词，回车：ChatTrove 打开原对话并定位到命中的那句话">
+
+<sub>用真实插件录制，对话内容为演示数据，页面为示意用的聊天页。</sub>
+
+</div>
+
+## 🤔 痛点
+
+几个月前你问过 AI 这个问题，回答得很好。但是是哪个 AI 来着？
+
+于是你打开 ChatGPT 往下翻，再翻 Claude，再翻 Gemini、DeepSeek、Kimi。每一家有自己的历史、自己的搜索，互相不知道对方的存在。终端里的编程会话更是完全搜不到。
+
+**ChatTrove 把这些对话全部放到一个搜索框后面，并把你送回原对话里的那一句话。**
+
+## ✨ 功能
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🔎 一个框，搜所有 AI
+`Alt+Shift+F`，敲几个词，回车。七个助手的结果一起出来，按来源着色。
+
+### 🎯 精确到句
+原对话打开后自动滚动到命中的那条消息并高亮。只渲染可见区域的页面也能定位：插件会逐屏查找直到那条消息出现。
+
+### 🔁 换个 AI 接着聊
+`Alt+1…5` 在 ChatGPT、Claude、Gemini、DeepSeek、Kimi 里新开对话，并把找到的对话写进输入框，由你按发送。
+
+</td>
+<td width="50%" valign="top">
+
+### 🧠 按意思搜索
+只记得大概意思、不记得原话？打开内置的多语言模型，用自己的话去问。模型在浏览器本地运行。
+
+### 💻 编程会话也能搜
+`chattrove search` 在终端里搜 Claude Code 和 Codex 会话，并给出恢复命令；`chattrove serve` 让插件自动拉取它们。
+
+### 🔒 数据不出本机
+没有账号、没有服务器、没有统计。对话库存在你的浏览器里，一个按钮即可全部删除。
+
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/meaning.png" alt="按意思搜索"></td>
+<td width="50%"><img src="docs/assets/jump.png" alt="跳到命中的那句话"></td>
+</tr>
+<tr>
+<td align="center"><sub><b>按意思搜索。</b>输入的词在这些对话里一个都没出现。</sub></td>
+<td align="center"><sub><b>精确到句。</b>命中的消息在原页面里被框出。</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/assets/library.png" alt="对话库页面"></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><sub><b>对话库页面。</b>不离开搜索就能读完整段对话。</sub></td>
+</tr>
+</table>
+
+## 🧩 支持的助手
+
+| 助手 | 全量历史 | 精确到句 | 在这里接着聊 | 数据怎么进来 |
+|---|:---:|:---:|:---:|---|
+| ChatGPT（含 Projects） | ✅ | ✅ | ✅ | 自动，从你已登录的标签页同步 |
+| Claude | ✅ | ✅ | ✅ | 自动，从你已登录的标签页同步 |
+| Gemini | ✅ | ✅ | ✅ | 自动，从你已登录的标签页同步 |
+| DeepSeek | ✅ | ✅ | ✅ | 自动，从你已登录的标签页同步 |
+| Kimi（kimi.com、kimi.ai） | ✅ | ✅ | ✅ | 自动，从你已登录的标签页同步 |
+| Claude Code | ✅ | 恢复命令 | — | `chattrove serve` 或终端搜索 |
+| Codex | ✅ | 恢复命令 | — | `chattrove serve` 或终端搜索 |
+
+每个助手都在真实登录账号上验证过（Kimi 验证的是 kimi.ai），具体数字见[更新日志](CHANGELOG.md)。接下来：腾讯元宝、MiniMax、豆包。[新增一个站点](#-接入你常用的-ai)只需要一个小文件。
+
+## 🚀 快速开始
+
+需要 Node 22.18 以上和 Chromium 内核浏览器（Chrome、Edge、Brave、Arc）。
+
+```bash
+git clone https://github.com/EvenEureka/chattrove.git
+```
+
+```bash
+cd chattrove && npm install && npm run build
+```
+
+打开 `chrome://extensions`，打开**开发者模式**，点**加载已解压的扩展程序**，选择 `dist/extension` 文件夹。
+
+这样就装好了。把你常用的 AI 标签页打开一次，历史会自动同步：几百条对话首次需要几分钟，之后每次只要几秒。
+
+## ⌨️ 用法
+
+| 按键 | 作用 |
+|---|---|
+| `Alt+Shift+F` | 在任何页面呼出搜索框 |
+| `Enter` | 回到原对话并定位到命中的消息；编程会话则复制恢复命令 |
+| `Ctrl/⌘ + Enter` | 在对话库页面阅读全文 |
+| `Alt + 1…5` | 在 ChatGPT / Claude / Gemini / DeepSeek / Kimi 里接着聊 |
+| `↑` `↓` | 在结果间移动 |
+
+搜索技巧：多个词要求同时出现；加 `"引号"` 为精确短语；中文不需要分词；输入 ChatGPT 项目名可找到该项目下的对话；底部彩色圆点可以开关某个助手。
+
+**按意思搜索**默认关闭：对话库 → 来源 → 打开。首次下载 118 MB 模型，之后全部在本地运行。
+
+**同步出问题时**（这些网站会不时改内部接口），工具栏图标出现红色标记，对话库页面写明是哪个站、什么原因，不会悄悄失败。
+
+## 💻 编程会话（Claude Code、Codex）
+
+它们以文件形式存在你运行它们的机器上。子智能体和脚本跑出来的会话会被跳过，留下的是你自己敲的。
+
+在终端里直接搜，无需任何设置：
+
+```bash
+node dist/chattrove.mjs search qsub Eqw
+```
+
+让它们和网页对话一起出现在插件里：
+
+```bash
+node dist/chattrove.mjs serve
+```
+
+它会打印一个地址和一个令牌，填进 对话库 → 来源 → 本机会话。插件每 5 分钟拉取一次新会话。服务只监听 `127.0.0.1`。会话在远程机器上？先转发端口：
+
+```bash
+ssh -L 8765:127.0.0.1:8765 your-host
+```
+
+## 🔒 隐私
+
+- 没有服务器、没有账号、没有遥测、不加载远程代码。
+- 插件只用你自己的登录态，向你已登录的 AI 网站读取你自己的历史，不向其他任何地方发送数据。
+- 只保存你输入的内容和助手的回答；工具输出、隐藏的思考过程和附件都不保存。
+- “接着聊”只是把内容写进输入框，你按发送之前什么都不会发出去。
+
+完整政策和每项权限的用途见 [PRIVACY.md](PRIVACY.md)。
+
+## ⚙️ 工作原理
+
+```mermaid
+flowchart LR
+  subgraph Tabs["你已登录的标签页"]
+    A[ChatGPT] & B[Claude] & C[Gemini] & D[DeepSeek] & E[Kimi]
+  end
+  F["chattrove serve<br/>Claude Code · Codex"]
+  Tabs -->|"站点适配器：<br/>列出并拉取有变化的对话"| G[("本地对话库<br/>IndexedDB")]
+  F -->|"127.0.0.1 + 令牌"| G
+  G --> H["搜索引擎<br/>词索引 + 可选的向量"]
+  H --> I["弹窗<br/>Alt+Shift+F"]
+  I -->|回车| J["原页面，<br/>定位到那句话"]
+  I -->|"Alt+1…5"| K["在另一个 AI 新开对话"]
+```
+
+每个站点是一个适配器，只有 `list()` 和 `fetch(id)` 两个函数，调用的是该网站页面自己在用的接口。增量同步、限流和失败提示由公共部分统一处理。设计说明见 [docs/SPEC.md](docs/SPEC.md)。
+
+## 🧑‍💻 接入你常用的 AI
+
+新增一个站点大约一百行代码：
+
+1. 在 `src/extension/content/` 写一个适配器（最短的例子是 [`deepseekAdapter.ts`](src/extension/content/deepseekAdapter.ts)）；
+2. 在 `src/core/parsers/` 写一个解析器和它的测试；
+3. 在 [`src/extension/messages.ts`](src/extension/messages.ts) 的 `SITE` 表里加一行，并在 `manifest.json` 和 `build.mjs` 里加上对应的行。
+
+精确到句、接着聊、失败提示和界面都自动具备。欢迎为腾讯元宝、MiniMax、豆包、通义千问、Grok、Perplexity、Mistral 提 PR。
+
+```bash
+npm test
+```
+
+```bash
+npm run e2e
+```
+
+`npm run e2e` 在无头 Chromium 里驱动构建好的插件，覆盖模拟同步、跳转、接着聊和本机服务。
+
+## 🗺️ 路线图
+
+- [ ] 上架 Chrome 应用商店
+- [ ] 腾讯元宝、MiniMax、豆包、通义千问
+- [ ] Firefox
+- [ ] 用 WebGPU 加快“按意思搜索”的首次建索引
+- [ ] 把整个对话库导出为 Markdown
+
+## ⭐ 如果它帮你省下了一次翻找
+
+点个 Star，让下一个同时开着五个 AI 标签页的人也能找到它。
+
+## 许可证
+
+[MIT](LICENSE)

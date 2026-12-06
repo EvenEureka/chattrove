@@ -8,8 +8,18 @@ export type Msg =
   | { type: "known"; source: Source }
   /** content script → everyone: where a sync stands. */
   | { type: "progress"; source: Source; state: "running" | "done" | "error"; done: number; total: number; saved: number; error?: string }
-  /** background → extension pages: the store changed. */
-  | { type: "changed" }
+  /** to every extension page: the store changed. `ids` names what changed; without it, everything may have. */
+  | { type: "changed"; ids?: string[] }
+  /** popup or page → background: make sure the search engine document is running. */
+  | { type: "ensureEngine" }
+  /** popup → engine: search by words. */
+  | { type: "engine.query"; q: string; sources: Source[]; limit: number }
+  /** popup → engine: search by meaning, leaving out conversations already shown. */
+  | { type: "engine.semantic"; q: string; sources: Source[]; exclude: string[]; limit: number }
+  /** page → engine: switch search by meaning on or off. */
+  | { type: "engine.setSemantic"; on: boolean }
+  /** engine → pages: progress of the model download or of indexing. */
+  | { type: "engine.status"; status: SemanticStatus }
   /** search page → content script: sync now. */
   | { type: "sync" };
 
@@ -18,3 +28,36 @@ export const SITE: Partial<Record<Source, { match: string; home: string }>> = {
   claude: { match: "https://claude.ai/*", home: "https://claude.ai/new" },
   gemini: { match: "https://gemini.google.com/*", home: "https://gemini.google.com/app" },
 };
+
+/** A search result as the engine sends it: enough to show a row and to act on it, without the message texts. */
+export interface Hit {
+  id: string;
+  source: Source;
+  nativeId: string;
+  title: string;
+  updatedAt: number;
+  url?: string;
+  project?: string;
+  /** Text shown under the title, with `[start, end)` ranges to highlight. */
+  snippet?: { text: string; highlights: [number, number][] };
+  /** Probe strings for scrolling the original page to the matching message. */
+  probes?: string[];
+  matchedMessages: number;
+  /** True when found by meaning rather than by the words typed. */
+  semantic?: boolean;
+}
+
+export interface SemanticStatus {
+  on: boolean;
+  /** "off", "loading" (model download or start-up), "indexing", "ready", or "error". */
+  state: "off" | "loading" | "indexing" | "ready" | "error";
+  done: number;
+  total: number;
+  error?: string;
+}
+
+export interface QueryReply {
+  hits: Hit[];
+  counts: Record<Source, number>;
+  semantic: SemanticStatus;
+}

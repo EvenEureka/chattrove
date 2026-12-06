@@ -92,7 +92,7 @@ npm run e2e
 if Playwright's Chromium is not installed). Design notes are in
 [docs/SPEC.md](docs/SPEC.md).
 
-## Limits in 0.2.0
+## Limits
 
 - ChatGPT and Claude sync relies on the endpoints those web apps use for
   themselves; they are undocumented and can change.

@@ -1,15 +1,17 @@
-import { probesFor } from "../../core/locate.ts";
-import { buildIndex, parseQuery, search, type SearchIndex, type SearchResult } from "../../core/search.ts";
-import { type Conversation, type Source, SOURCE_LABEL, SOURCES } from "../../core/types.ts";
-import { allConversations } from "../db.ts";
-import { type Msg, SITE } from "../messages.ts";
+import { HANDOFF_TARGETS, handoffPrompt } from "../../core/handoff.ts";
+import { type Source, SOURCE_LABEL, SOURCES } from "../../core/types.ts";
+import { getConversations } from "../db.ts";
+import { type Hit, type Msg, type QueryReply, type SemanticStatus, SITE } from "../messages.ts";
 import { appendMarked, el, fmtDate, resumeCommand } from "./common.ts";
 import { locale, t } from "./i18n.ts";
 
 /**
- * The popup: type, arrow keys, Enter. Enter goes back to the original
- * conversation (or copies the resume command of a coding session);
- * Ctrl/Cmd+Enter opens it in the library page to read in full.
+ * The popup: type, arrow keys, Enter.
+ *  - Enter goes back to the original conversation, at the message that matched
+ *    (for a coding session it copies the resume command);
+ *  - Ctrl/Cmd+Enter opens it in the library page to read in full;
+ *  - Alt+1/2/3 continues the conversation in ChatGPT, Claude or Gemini.
+ * Searching is done by the engine document, so the popup holds no data itself.
  */
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const q = $<HTMLInputElement>("q");
@@ -17,26 +19,37 @@ const resultsEl = $("results");
 const chips = $("chips");
 const statusEl = $("status");
 
-let index: SearchIndex = buildIndex([]);
 let counts: Record<Source, number> = { chatgpt: 0, claude: 0, gemini: 0, "claude-code": 0, codex: 0 };
 let enabled = new Set<Source>(SOURCES);
-let results: SearchResult[] = [];
+let hits: Hit[] = [];
 let selected = 0;
 let loaded = false;
+let semantic: SemanticStatus = { on: false, state: "off", done: 0, total: 0 };
+let seq = 0;
 
-async function reload(): Promise<void> {
-  const all = await allConversations();
-  counts = { chatgpt: 0, claude: 0, gemini: 0, "claude-code": 0, codex: 0 };
-  for (const c of all) counts[c.source]++;
-  index = buildIndex(all);
-  loaded = true;
-  renderChips();
-  run();
+function ask<T>(msg: Msg): Promise<T | undefined> {
+  return chrome.runtime.sendMessage(msg).catch(() => undefined) as Promise<T | undefined>;
 }
 
-function run(): void {
-  results = search(index, q.value, { sources: [...enabled], limit: 40 });
+async function run(): Promise<void> {
+  const mine = ++seq;
+  const sources = [...enabled];
+  const reply = await ask<QueryReply>({ type: "engine.query", q: q.value, sources, limit: 40 });
+  if (mine !== seq || !reply) return;
+  counts = reply.counts;
+  semantic = reply.semantic;
+  hits = reply.hits;
   selected = 0;
+  loaded = true;
+  renderChips();
+  render();
+  showStatus();
+
+  // Second pass, by meaning: conversations about the same thing that do not contain the words typed.
+  if (!semantic.on || q.value.trim().length < 2) return;
+  const more = await ask<{ hits: Hit[] }>({ type: "engine.semantic", q: q.value, sources, exclude: hits.map((h) => h.id), limit: 8 });
+  if (mine !== seq || !more?.hits.length) return;
+  hits = hits.concat(more.hits);
   render();
 }
 
@@ -54,8 +67,7 @@ function renderChips(): void {
       if (enabled.has(s)) enabled.delete(s);
       else enabled.add(s);
       if (enabled.size === 0) enabled = new Set(SOURCES);
-      renderChips();
-      run();
+      void run();
       q.focus();
     };
     chips.append(b);
@@ -81,25 +93,28 @@ function render(): void {
     resultsEl.append(box);
     return;
   }
-  if (results.length === 0) {
+  if (hits.length === 0) {
     resultsEl.append(el("div", "empty", t("noResults")));
     return;
   }
-  results.forEach((r, i) => {
-    const c = r.conversation;
+  let dividerShown = false;
+  hits.forEach((h, i) => {
+    if (h.semantic && !dividerShown) {
+      dividerShown = true;
+      resultsEl.append(el("div", "divider", t("byMeaning")));
+    }
     const li = el("li");
-    li.dataset.source = c.source;
+    li.dataset.source = h.source;
+    li.dataset.i = String(i);
     li.setAttribute("aria-selected", String(i === selected));
     const head = el("div", "r-head");
-    head.append(el("span", "r-src", SOURCE_LABEL[c.source]), el("span", "r-title", c.title || "(untitled)"), el("span", "r-meta", fmtDate(c.updatedAt)));
+    head.append(el("span", "r-src", SOURCE_LABEL[h.source]), el("span", "r-title", h.title || "(untitled)"), el("span", "r-meta", fmtDate(h.updatedAt)));
     li.append(head);
-    if (r.snippet) {
+    if (h.snippet) {
       const snip = el("div", "r-snip");
-      const text = r.snippet.text.replace(/\s+/g, " ");
-      appendMarked(snip, text, collapse(r.snippet.text, r.snippet.highlights, text));
+      const text = h.snippet.text.replace(/\s+/g, " ");
+      appendMarked(snip, text, collapse(h.snippet.text, h.snippet.highlights, text));
       li.append(snip);
-    } else if (c.messages.length) {
-      li.append(el("div", "r-snip", c.messages[0].text.slice(0, 160).replace(/\s+/g, " ")));
     }
     li.onclick = (e) => void open(i, e.metaKey || e.ctrlKey);
     resultsEl.append(li);
@@ -124,35 +139,35 @@ function collapse(original: string, ranges: [number, number][], collapsed: strin
 }
 
 function move(delta: number): void {
-  if (results.length === 0) return;
-  selected = Math.max(0, Math.min(results.length - 1, selected + delta));
-  [...resultsEl.children].forEach((li, k) => li.setAttribute("aria-selected", String(k === selected)));
-  resultsEl.children[selected]?.scrollIntoView({ block: "nearest" });
-}
-
-/** Focuses the tab that already shows this conversation, or opens a new one. */
-async function goTo(c: Conversation): Promise<void> {
-  const site = SITE[c.source];
-  if (c.url && site) {
-    const tabs = await chrome.tabs.query({ url: site.match });
-    const existing = tabs.find((x) => x.url?.split(/[?#]/)[0] === c.url);
-    if (existing?.id !== undefined) {
-      await chrome.tabs.update(existing.id, { active: true });
-      if (existing.windowId !== undefined) await chrome.windows.update(existing.windowId, { focused: true });
-    } else {
-      await chrome.tabs.create({ url: c.url });
-    }
-    window.close();
+  if (hits.length === 0) return;
+  selected = Math.max(0, Math.min(hits.length - 1, selected + delta));
+  for (const li of resultsEl.querySelectorAll<HTMLElement>("li[data-i]")) {
+    const on = Number(li.dataset.i) === selected;
+    li.setAttribute("aria-selected", String(on));
+    if (on) li.scrollIntoView({ block: "nearest" });
   }
 }
 
+/** Focuses the tab that already shows this URL, or opens a new one. */
+async function goTo(source: Source, url: string): Promise<void> {
+  const site = SITE[source];
+  const tabs = site ? await chrome.tabs.query({ url: site.match }) : [];
+  const existing = tabs.find((x) => x.url?.split(/[?#]/)[0] === url);
+  if (existing?.id !== undefined) {
+    await chrome.tabs.update(existing.id, { active: true });
+    if (existing.windowId !== undefined) await chrome.windows.update(existing.windowId, { focused: true });
+  } else {
+    await chrome.tabs.create({ url });
+  }
+  window.close();
+}
+
 async function open(i: number, inLibrary: boolean): Promise<void> {
-  const r = results[i];
-  if (!r) return;
-  const c = r.conversation;
-  const cmd = resumeCommand(c);
-  if (inLibrary || (!c.url && !cmd)) {
-    const hash = new URLSearchParams({ id: c.id, q: q.value }).toString();
+  const h = hits[i];
+  if (!h) return;
+  const cmd = resumeCommand(h);
+  if (inLibrary || (!h.url && !cmd)) {
+    const hash = new URLSearchParams({ id: h.id, q: h.semantic ? "" : q.value }).toString();
     await chrome.tabs.create({ url: chrome.runtime.getURL("ui/search.html") + "#" + hash });
     window.close();
     return;
@@ -162,32 +177,56 @@ async function open(i: number, inLibrary: boolean): Promise<void> {
     statusEl.textContent = t("copiedCmd", { cmd });
     return;
   }
-  if (r.snippet) {
-    // Tell the page which message to scroll to once it has loaded.
-    const probes = probesFor(c.messages[r.snippet.messageIndex].text, parseQuery(q.value));
-    await chrome.storage.local.set({ jump: { source: c.source, nativeId: c.nativeId, probes, at: Date.now() } });
-  }
-  await goTo(c);
+  // Tell the page which message to scroll to once it has loaded.
+  if (h.probes?.length) await chrome.storage.local.set({ jump: { source: h.source, nativeId: h.nativeId, probes: h.probes, at: Date.now() } });
+  await goTo(h.source, h.url!);
 }
 
-// ---------- sync status ----------
+/** Starts a new chat in another assistant with this conversation written into the message box (not sent). */
+async function continueIn(i: number, target: Source): Promise<void> {
+  const h = hits[i];
+  const to = HANDOFF_TARGETS.find((x) => x.source === target);
+  if (!h || !to) return;
+  const [conv] = await getConversations([h.id]);
+  if (!conv || conv.messages.length === 0) {
+    statusEl.textContent = t("handoffEmpty");
+    return;
+  }
+  const text = handoffPrompt(conv);
+  await navigator.clipboard.writeText(text).catch(() => {});
+  await chrome.storage.local.set({ handoff: { target, text, at: Date.now() } });
+  await chrome.tabs.create({ url: to.url });
+  window.close();
+}
+
+// ---------- status line ----------
 
 async function showStatus(): Promise<void> {
-  const keys = (["chatgpt", "claude"] as Source[]).map((s) => `sync:${s}`);
-  const stored = await chrome.storage.local.get(keys);
-  const parts: string[] = [];
-  for (const s of ["chatgpt", "claude"] as Source[]) {
+  const web: Source[] = ["chatgpt", "claude", "gemini"];
+  const stored = await chrome.storage.local.get(web.map((s) => `sync:${s}`));
+  const running: string[] = [];
+  const failed: string[] = [];
+  for (const s of web) {
     const st = stored[`sync:${s}`] as { state: string; done: number; total: number; at: number } | undefined;
     // A "running" record older than two minutes belongs to a tab that was closed mid-sync.
-    if (st?.state === "running" && Date.now() - st.at < 120_000) parts.push(`${SOURCE_LABEL[s]} ${st.done}/${st.total || "…"}`);
+    if (st?.state === "running" && Date.now() - st.at < 120_000) running.push(`${SOURCE_LABEL[s]} ${st.done}/${st.total || "…"}`);
+    if (st?.state === "error") failed.push(SOURCE_LABEL[s]);
   }
-  statusEl.textContent = parts.length ? t("popupSyncing", { what: parts.join(" · ") }) : t("popupHint");
+  statusEl.classList.toggle("warn", failed.length > 0);
+  if (failed.length) statusEl.textContent = t("popupSyncFailed", { what: failed.join(", ") });
+  else if (running.length) statusEl.textContent = t("popupSyncing", { what: running.join(" · ") });
+  else if (semantic.on && semantic.state === "loading") statusEl.textContent = t("semanticLoading", { pct: semantic.total ? Math.round((100 * semantic.done) / semantic.total) : 0 });
+  else if (semantic.on && semantic.state === "indexing") statusEl.textContent = t("semanticIndexing", { done: semantic.done, total: semantic.total });
+  else statusEl.textContent = t("popupHint");
 }
 
 chrome.runtime.onMessage.addListener((msg: Msg) => {
   if (msg.type === "progress") {
     void showStatus();
-    if (msg.state === "done") void reload();
+    if (msg.state === "done") void run();
+  } else if (msg.type === "engine.status") {
+    semantic = msg.status;
+    void showStatus();
   }
 });
 
@@ -200,7 +239,7 @@ $("library").textContent = t("library");
 let typing: ReturnType<typeof setTimeout> | undefined;
 q.addEventListener("input", () => {
   clearTimeout(typing);
-  typing = setTimeout(run, 60);
+  typing = setTimeout(() => void run(), 60);
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown") {
@@ -212,8 +251,10 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "Enter") {
     e.preventDefault();
     void open(selected, e.metaKey || e.ctrlKey);
+  } else if (e.altKey && ["Digit1", "Digit2", "Digit3"].includes(e.code)) {
+    e.preventDefault();
+    void continueIn(selected, HANDOFF_TARGETS[Number(e.code.slice(5)) - 1].source);
   }
 });
 
-void showStatus();
-void reload();
+void ask({ type: "ensureEngine" }).then(() => run());

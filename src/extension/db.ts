@@ -1,3 +1,4 @@
+import type { ConvVectors } from "../core/semantic.ts";
 import type { Conversation, Source } from "../core/types.ts";
 
 /**
@@ -6,7 +7,7 @@ import type { Conversation, Source } from "../core/types.ts";
  * already have, and how fresh" without loading any message text.
  */
 const DB_NAME = "chattrove";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 interface Head {
   id: string;
@@ -24,6 +25,8 @@ function open(): Promise<IDBDatabase> {
       const db = req.result;
       if (!db.objectStoreNames.contains("conversations")) db.createObjectStore("conversations", { keyPath: "id" });
       if (!db.objectStoreNames.contains("heads")) db.createObjectStore("heads", { keyPath: "id" }).createIndex("source", "source");
+      // Version 2: embeddings for search by meaning, one row per conversation.
+      if (!db.objectStoreNames.contains("vectors")) db.createObjectStore("vectors", { keyPath: "id" });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -94,10 +97,31 @@ export async function knownFor(source: Source): Promise<Record<string, number>> 
   return out;
 }
 
+export async function getConversations(ids: string[]): Promise<Conversation[]> {
+  if (ids.length === 0) return [];
+  const db = await open();
+  const store = db.transaction("conversations").objectStore("conversations");
+  const rows = await Promise.all(ids.map((id) => wrap(store.get(id)) as Promise<Conversation | undefined>));
+  return rows.filter((c): c is Conversation => !!c);
+}
+
+export async function allVectors(): Promise<ConvVectors[]> {
+  const db = await open();
+  return wrap(db.transaction("vectors").objectStore("vectors").getAll()) as Promise<ConvVectors[]>;
+}
+
+export async function putVectors(v: ConvVectors): Promise<void> {
+  const db = await open();
+  const tx = db.transaction("vectors", "readwrite");
+  tx.objectStore("vectors").put(v);
+  await finished(tx);
+}
+
 export async function clearAll(): Promise<void> {
   const db = await open();
-  const tx = db.transaction(["conversations", "heads"], "readwrite");
+  const tx = db.transaction(["conversations", "heads", "vectors"], "readwrite");
   tx.objectStore("conversations").clear();
   tx.objectStore("heads").clear();
+  tx.objectStore("vectors").clear();
   await finished(tx);
 }

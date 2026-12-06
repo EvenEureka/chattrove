@@ -1,4 +1,4 @@
-import type { Conversation } from "../../core/types.ts";
+import type { Source } from "../../core/types.ts";
 import { locale } from "./i18n.ts";
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -23,7 +23,7 @@ const dateFmt = new Intl.DateTimeFormat(locale, { year: "numeric", month: "short
 export const fmtDate = (ms: number) => (ms ? dateFmt.format(ms) : "");
 
 /** The terminal command that reopens a coding session; null for web conversations. */
-export function resumeCommand(c: Conversation): string | null {
+export function resumeCommand(c: { source: Source; nativeId: string }): string | null {
   if (c.source === "claude-code") return `claude --resume ${c.nativeId}`;
   if (c.source === "codex") return `codex resume ${c.nativeId}`;
   return null;

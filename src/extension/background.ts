@@ -24,6 +24,7 @@ async function injectIntoOpenTabs(): Promise<void> {
 
 chrome.runtime.onInstalled.addListener((details) => {
   void injectIntoOpenTabs();
+  void ensureEngine();
   if (details.reason === "install") void chrome.tabs.create({ url: chrome.runtime.getURL(PAGE) });
 });
 
@@ -32,7 +33,7 @@ chrome.runtime.onMessage.addListener((msg: Msg, _sender, sendResponse) => {
     putConversations(msg.conversations)
       .then((summary) => {
         sendResponse({ ok: true, ...summary });
-        chrome.runtime.sendMessage({ type: "changed" } satisfies Msg).catch(() => {});
+        chrome.runtime.sendMessage({ type: "changed", ids: msg.conversations.map((c) => c.id) } satisfies Msg).catch(() => {});
       })
       .catch((e) => sendResponse({ ok: false, error: String(e) }));
     return true;
@@ -43,5 +44,31 @@ chrome.runtime.onMessage.addListener((msg: Msg, _sender, sendResponse) => {
       .catch((e) => sendResponse({ ok: false, error: String(e) }));
     return true;
   }
+  if (msg.type === "ensureEngine") {
+    ensureEngine()
+      .then(() => sendResponse({ ok: true }))
+      .catch((e) => sendResponse({ ok: false, error: String(e) }));
+    return true;
+  }
   return false;
 });
+
+/**
+ * The search engine lives in an offscreen document: it keeps the index in
+ * memory for as long as the browser runs, so the popup opens without loading
+ * the whole library, and it is where the embedding model runs.
+ */
+let creating: Promise<void> | null = null;
+async function ensureEngine(): Promise<void> {
+  if (await chrome.offscreen.hasDocument()) return;
+  creating ??= chrome.offscreen
+    .createDocument({
+      url: "engine/engine.html",
+      reasons: [chrome.offscreen.Reason.WORKERS],
+      justification: "Keeps the local search index and the embedding model in memory.",
+    })
+    .finally(() => (creating = null));
+  await creating;
+}
+
+chrome.runtime.onStartup.addListener(() => void ensureEngine());

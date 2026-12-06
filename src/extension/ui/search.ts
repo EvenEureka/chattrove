@@ -1,8 +1,9 @@
+import { HANDOFF_TARGETS, handoffPrompt } from "../../core/handoff.ts";
 import { importText } from "../../core/importer.ts";
 import { buildIndex, highlightRanges, parseQuery, search, type SearchIndex, type SearchResult } from "../../core/search.ts";
 import { type Conversation, type Source, SOURCE_LABEL, SOURCES } from "../../core/types.ts";
 import { allConversations, clearAll, putConversations } from "../db.ts";
-import { type Msg, SITE } from "../messages.ts";
+import { type Msg, type QueryReply, type SemanticStatus, SITE } from "../messages.ts";
 import { appendMarked, el, fmtDate, resumeCommand } from "./common.ts";
 import { type Key, locale, t } from "./i18n.ts";
 
@@ -162,6 +163,23 @@ function renderDetail(r: SearchResult | null): void {
     wrap.append(el("code", undefined, cmd), copy);
     meta.append(wrap);
   }
+  if (c.messages.length) {
+    const wrap = el("span", "handoff");
+    wrap.append(t("continueIn"));
+    for (const target of HANDOFF_TARGETS) {
+      if (target.source === c.source) continue;
+      const b = el("button", undefined, SOURCE_LABEL[target.source]);
+      b.type = "button";
+      b.onclick = async () => {
+        const text = handoffPrompt(c);
+        await navigator.clipboard.writeText(text).catch(() => {});
+        await chrome.storage.local.set({ handoff: { target: target.source, text, at: Date.now() } });
+        await chrome.tabs.create({ url: target.url });
+      };
+      wrap.append(b);
+    }
+    meta.append(wrap);
+  }
   detailEl.append(meta);
 
   let target: HTMLElement | null = null;
@@ -282,7 +300,11 @@ async function importFiles(files: File[]): Promise<void> {
         lines.push(t("importUnknown", { name: file.name }));
         continue;
       }
-      for (let i = 0; i < result.conversations.length; i += 200) await putConversations(result.conversations.slice(i, i + 200));
+      for (let i = 0; i < result.conversations.length; i += 200) {
+        const part = result.conversations.slice(i, i + 200);
+        await putConversations(part);
+        chrome.runtime.sendMessage({ type: "changed", ids: part.map((x) => x.id) } satisfies Msg).catch(() => {});
+      }
       lines.push(t("imported", { name: file.name, n: result.conversations.length }) + (result.skipped ? t("importSkipped", { n: result.skipped }) : ""));
     } catch (e) {
       lines.push(`${file.name}: ${e instanceof Error ? e.message : e}`);
@@ -316,6 +338,7 @@ $<HTMLInputElement>("file").addEventListener("change", (e) => {
 $("clear").onclick = async () => {
   if (!confirm(t("clearConfirm"))) return;
   await clearAll();
+  chrome.runtime.sendMessage({ type: "changed" } satisfies Msg).catch(() => {});
   await reload();
 };
 document.addEventListener("dragover", (e) => e.preventDefault());
@@ -342,6 +365,43 @@ document.addEventListener("keydown", (e) => {
     select(selected < 0 ? 0 : selected);
   }
 });
+
+// ---------- search by meaning ----------
+
+let semantic: SemanticStatus = { on: false, state: "off", done: 0, total: 0 };
+
+function renderSemantic(): void {
+  $("semanticBtn").textContent = semantic.on ? t("semanticOff") : t("semanticOn");
+  const st = $("semanticState");
+  if (!semantic.on) st.textContent = "";
+  else if (semantic.state === "loading") st.textContent = t("semanticLoading", { pct: semantic.total ? Math.round((100 * semantic.done) / semantic.total) : 0 });
+  else if (semantic.state === "indexing") st.textContent = t("semanticIndexing", { done: semantic.done, total: semantic.total });
+  else if (semantic.state === "error") st.textContent = t("semanticError", { error: semantic.error ?? "?" });
+  else st.textContent = t("semanticReady", { done: semantic.done });
+}
+
+$("semanticTitle").textContent = t("semanticTitle");
+$("semanticHelp").textContent = t("semanticHelp");
+$("semanticBtn").onclick = async () => {
+  await chrome.runtime.sendMessage({ type: "ensureEngine" } satisfies Msg);
+  const next = (await chrome.runtime.sendMessage({ type: "engine.setSemantic", on: !semantic.on } satisfies Msg)) as SemanticStatus | undefined;
+  if (next) semantic = next;
+  renderSemantic();
+};
+chrome.runtime.onMessage.addListener((msg: Msg) => {
+  if (msg.type === "engine.status") {
+    semantic = msg.status;
+    renderSemantic();
+  }
+});
+void chrome.runtime
+  .sendMessage({ type: "ensureEngine" } satisfies Msg)
+  .then(() => chrome.runtime.sendMessage({ type: "engine.query", q: "", sources: [], limit: 1 } satisfies Msg))
+  .then((reply: QueryReply | undefined) => {
+    if (reply) semantic = reply.semantic;
+    renderSemantic();
+  })
+  .catch(() => renderSemantic());
 
 renderSources();
 void reload().then(() => {

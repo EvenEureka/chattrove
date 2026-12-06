@@ -16,6 +16,11 @@ await build({
   format: "iife",
 });
 await build({ ...common, entryPoints: ["src/extension/ui/search.ts", "src/extension/ui/popup.ts"], outdir: `${out}/ui`, format: "iife" });
+// The search engine (offscreen document). The embedding library is loaded on demand, so it is split into its own file.
+await build({ ...common, entryPoints: ["src/extension/engine/engine.ts"], outdir: `${out}/engine`, format: "esm", splitting: true, chunkNames: "[name]-[hash]", external: ["node:*", "fs", "path", "url", "sharp", "onnxruntime-node"] });
+await mkdir(`${out}/ort`, { recursive: true });
+for (const f of ["ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]) await cp(`node_modules/onnxruntime-web/dist/${f}`, `${out}/ort/${f}`);
+await cp("src/extension/engine/engine.html", `${out}/engine/engine.html`);
 await build({
   bundle: true,
   platform: "node",

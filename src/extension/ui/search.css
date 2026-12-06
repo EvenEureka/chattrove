@@ -152,3 +152,9 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 2px; pad
   header, #chips { padding-left: 16px; padding-right: 16px; }
   #panel { margin-left: 16px; margin-right: 16px; }
 }
+
+.semantic { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.semantic strong { margin-right: 10px; }
+.semantic .help { margin: 6px 0 0; }
+.semantic #semanticState { margin-left: 10px; }
+.handoff button { padding: 2px 8px; font-size: 12px; margin-left: 4px; }

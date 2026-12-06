@@ -43,7 +43,14 @@ await writeFile(bundle, [JSON.stringify({ format: "chattrove-bundle", version: 1
 const context = await chromium.launchPersistentContext(join(work, "profile"), {
   executablePath: findChrome(),
   headless: false,
-  args: ["--headless=new", "--no-sandbox", `--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
+  args: [
+    "--headless=new",
+    "--no-sandbox",
+    `--disable-extensions-except=${ext}`,
+    `--load-extension=${ext}`,
+    // Nothing in this test may reach the real chat sites: a tab the extension opens by itself bypasses the simulated ones below.
+    "--host-resolver-rules=MAP chatgpt.com 127.0.0.1:9, MAP claude.ai 127.0.0.1:9, MAP gemini.google.com 127.0.0.1:9",
+  ],
   viewport: { width: 1280, height: 800 },
   colorScheme: process.env.SCHEME === "dark" ? "dark" : "light",
 });
@@ -175,6 +182,7 @@ try {
   assert.equal(await original.textContent(".chattrove-hit"), "question 4 about zebrafish");
   await original.close();
   if (popup.isClosed()) popup = await newPopup();
+  await popup.goto(`chrome-extension://${id}/ui/popup.html`);
 
   // A second visit downloads nothing: the stored update time now covers the list's.
   await worker.evaluate(() => chrome.storage.local.remove("lastSync:chatgpt"));
@@ -182,6 +190,60 @@ try {
   await site.waitForTimeout(6000);
   assert.equal(detailCalls, 7, "an unchanged conversation was downloaded again");
   await site.close();
+
+  // ---------- continue in another assistant ----------
+  await context.route("https://claude.ai/**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.startsWith("/api/")) return route.fulfill({ contentType: "application/json", body: "[]" });
+    return route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Claude</title><main><textarea></textarea></main>" });
+  });
+  await popup.fill("#q", "aklog");
+  await popup.waitForFunction(() => document.querySelectorAll("#results li[data-source]").length === 1);
+  await popup.keyboard.press("Alt+Digit2").catch(() => {});
+  await worker.evaluate(async () => {
+    for (let i = 0; i < 50 && !(await chrome.storage.local.get("handoff")).handoff; i++) await new Promise((r) => setTimeout(r, 100));
+  });
+  const handoff = (await worker.evaluate(() => chrome.storage.local.get("handoff"))).handoff;
+  assert.equal(handoff.target, "claude");
+  assert.match(handoff.text, /Claude Code/);
+  assert.match(handoff.text, /kinit/);
+  // The new chat page writes the prepared text into its message box and does not send it.
+  const newChat = await context.newPage();
+  await newChat.goto("https://claude.ai/new");
+  await newChat.waitForFunction(() => document.querySelector("textarea")?.value.includes("kinit"), null, { timeout: 15000 });
+  assert.equal((await worker.evaluate(() => chrome.storage.local.get("handoff"))).handoff, undefined);
+  await newChat.close();
+  for (const p of context.pages()) if (p.url().startsWith("https://claude.ai/") || p.url().startsWith("chrome-error://")) await p.close();
+  if (popup.isClosed()) popup = await newPopup();
+  await popup.goto(`chrome-extension://${id}/ui/popup.html`);
+
+  // ---------- search by meaning ----------
+  if (process.env.SEMANTIC) {
+    const cache = process.env.MODEL_CACHE;
+    if (cache) {
+      // Serve the model from a local copy so the test does not download 118 MB each run.
+      await context.route("https://huggingface.co/**", async (route) => {
+        const m = new URL(route.request().url()).pathname.match(/^\/(Xenova\/[^/]+)\/resolve\/[^/]+\/(.+)$/);
+        const file = m && join(cache, m[1], m[2]);
+        if (file && existsSync(file)) return route.fulfill({ path: file, headers: { "access-control-allow-origin": "*" } });
+        return route.continue();
+      });
+    }
+    if (await page.isHidden("#panel")) await page.click("#manage");
+    await page.click("#semanticBtn");
+    const t0 = Date.now();
+    await page.waitForFunction(() => /indexed|已索引/.test(document.querySelector("#semanticState")?.textContent ?? ""), null, { timeout: 240000 });
+    console.log(`semantic: model loaded and ${await page.textContent("#semanticState")} in ${Math.round((Date.now() - t0) / 1000)} s`);
+    // None of these words occur in the conversation; it is found by what it is about.
+    await popup.goto(`chrome-extension://${id}/ui/popup.html`);
+    await popup.fill("#q", "集群提交作业报错");
+    await popup.waitForSelector("#results .divider", { timeout: 30000 });
+    const firstByMeaning = await popup.evaluate(() => document.querySelector("#results .divider + li .r-title")?.textContent);
+    assert.equal(firstByMeaning, "qsub 作业排查");
+    if (process.env.SHOT) await popup.screenshot({ path: process.env.SHOT.replace(/\.png$/, "-meaning.png") });
+    await popup.fill("#q", "how much should I trust a noisy sensor");
+    await popup.waitForFunction(() => document.querySelector("#results .divider + li .r-title")?.textContent === "Kalman filter intuition", null, { timeout: 30000 });
+  }
 
   // ---------- size: a realistic library still opens fast ----------
   if (process.env.SCALE) {

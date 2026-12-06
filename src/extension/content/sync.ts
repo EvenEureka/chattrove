@@ -15,7 +15,8 @@ export interface SiteAdapter {
   fetch(nativeId: string): Promise<Conversation | null>;
 }
 
-const AUTO_SYNC_EVERY = 30 * 60 * 1000;
+/** A sync that finds nothing new costs one list call, so it can run often. */
+const AUTO_SYNC_EVERY = 5 * 60 * 1000;
 const BETWEEN_REQUESTS = 250;
 const BATCH = 10;
 const PARALLEL = 3;
@@ -136,9 +137,14 @@ export function install(adapter: SiteAdapter): boolean {
     if (msg.type === "sync") void runSync(adapter);
   });
   const key = `lastSync:${adapter.source}`;
-  chrome.storage.local.get(key).then((v) => {
-    const last = Number(v[key] ?? 0);
-    if (Date.now() - last > AUTO_SYNC_EVERY) setTimeout(() => void runSync(adapter), 3000);
-  });
+  const maybe = () =>
+    chrome.storage.local.get(key).then((v) => {
+      const last = Number(v[key] ?? 0);
+      if (Date.now() - last > AUTO_SYNC_EVERY) void runSync(adapter);
+    });
+  setTimeout(maybe, 3000);
+  // Chat tabs stay open for days; keep syncing while this one is in view, and when the user comes back to it.
+  setInterval(() => document.visibilityState === "visible" && void maybe(), 60_000);
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && void maybe());
   return true;
 }

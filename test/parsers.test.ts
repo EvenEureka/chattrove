@@ -4,6 +4,7 @@ import { parseChatGPT } from "../src/core/parsers/chatgpt.ts";
 import { parseClaudeCode } from "../src/core/parsers/claudeCode.ts";
 import { parseClaudeWeb } from "../src/core/parsers/claudeWeb.ts";
 import { parseCodex } from "../src/core/parsers/codex.ts";
+import { parseGemini } from "../src/core/parsers/gemini.ts";
 
 const jsonl = (rows: unknown[]) => rows.map((r) => JSON.stringify(r)).join("\n");
 
@@ -192,4 +193,25 @@ test("Claude web: with a current leaf, edited-away branches are left out", () =>
     ],
   });
   assert.deepEqual(conv?.messages.map((m) => m.text), ["edited wording", "answer to edited"]);
+});
+
+test("Gemini: turns arrive newest first and are read back in the order they were said", () => {
+  const turn = (user: string, answer: string, seconds: number) => [["c_x", "r_x"], null, [[user, null, null]], [[["rc_x", [answer], [null, []]]]], [seconds, 0]];
+  const conv = parseGemini("abc123", [turn("and Payless?", "Payless is cheaper.", 1790000200), turn("Is Avis good?", "Avis is reliable.", 1790000100)], "Avis与Payless对比");
+  assert.ok(conv);
+  assert.equal(conv.id, "gemini:abc123");
+  assert.equal(conv.url, "https://gemini.google.com/app/abc123");
+  assert.equal(conv.title, "Avis与Payless对比");
+  assert.equal(conv.createdAt, 1790000100000);
+  assert.equal(conv.updatedAt, 1790000200000);
+  assert.deepEqual(
+    conv.messages.map((m) => [m.role, m.text]),
+    [
+      ["user", "Is Avis good?"],
+      ["assistant", "Avis is reliable."],
+      ["user", "and Payless?"],
+      ["assistant", "Payless is cheaper."],
+    ],
+  );
+  assert.equal(parseGemini("empty", []), null);
 });

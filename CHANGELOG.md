@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 (2026-12-06)
+
+- Search by meaning (opt-in, Library page → Sources): finds conversations about the same thing even when they do not contain the words typed, and lists them under "About the same thing" after the word matches. The model (multilingual-e5-small, about 118 MB) is downloaded once from huggingface.co and then runs inside the browser; no conversation text leaves the machine. In the test set, 6 of 6 paraphrased queries (Chinese and English) put the right conversation first.
+- A persistent index: searching is done by a background document that keeps the index in memory, so the popup opens without loading the whole library each time.
+- Continue in another assistant: Alt+1/2/3 in the popup (or the buttons in the Library page) opens a new chat in ChatGPT, Claude or Gemini with the found conversation written into the message box. It keeps the opening question and the latest messages, says how many were left out, and never sends anything. Writing into the message box was checked on the live pages of all three sites.
+- Gemini: full history. The sync now reads the chat list and every chat's messages through the endpoints the Gemini page itself uses, instead of only saving chats that were opened. Checked on a real account: 14 of 14 chats read in full.
+- The popup shows a warning when the last sync of a site failed.
+
 ## 0.3.0 (2026-12-06)
 
 - Jump to the sentence: Enter now opens the original conversation and scrolls its page to the message that matched, marking it for a few seconds. The page is searched by text, not by site-specific selectors; pages that only render recent messages are scrolled up until the message appears; a hit inside a formula or table falls back to the nearest plain line of the same message. Checked on live pages: ChatGPT (2 of 2 visible messages located) and a formula-heavy Claude conversation (13 of 14 located, in the right order).

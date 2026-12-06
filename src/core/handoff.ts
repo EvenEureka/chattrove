@@ -13,6 +13,7 @@ export const HANDOFF_TARGETS: { source: Source; url: string }[] = [
   { source: "claude", url: "https://claude.ai/new" },
   { source: "gemini", url: "https://gemini.google.com/app" },
   { source: "deepseek", url: "https://chat.deepseek.com/" },
+  { source: "kimi", url: "https://www.kimi.com/" },
 ];
 
 const CJK = /[㐀-鿿぀-ヿ가-힯]/g;

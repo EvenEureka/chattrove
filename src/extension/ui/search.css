@@ -12,6 +12,7 @@
   --claude: #c2622d;
   --gemini: #3b6fd9;
   --deepseek: #4d6bfe;
+  --kimi: #2f7d6b;
   --claude-code: #8a4fc2;
   --codex: #4a5560;
   color-scheme: light;
@@ -31,6 +32,7 @@
     --claude: #e89263;
     --gemini: #7ea3f2;
     --deepseek: #8fa2ff;
+    --kimi: #6cc5b0;
     --claude-code: #b98be6;
     --codex: #a6b1bc;
     color-scheme: dark;
@@ -99,6 +101,7 @@ button.danger { color: var(--danger); }
 [data-source="claude"] { --c: var(--claude); }
 [data-source="gemini"] { --c: var(--gemini); }
 [data-source="deepseek"] { --c: var(--deepseek); }
+[data-source="kimi"] { --c: var(--kimi); }
 [data-source="claude-code"] { --c: var(--claude-code); }
 [data-source="codex"] { --c: var(--codex); }
 

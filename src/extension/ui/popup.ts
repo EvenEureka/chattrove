@@ -2,7 +2,7 @@ import { HANDOFF_TARGETS, handoffPrompt } from "../../core/handoff.ts";
 import { type Source, SOURCE_LABEL, SOURCES, zeroCounts } from "../../core/types.ts";
 import { getConversations } from "../db.ts";
 import { type Hit, type Msg, type QueryReply, type SemanticStatus, SITE, WEB_SOURCES } from "../messages.ts";
-import { appendMarked, el, fmtDate, resumeCommand } from "./common.ts";
+import { appendMarked, el, fmtDate, onSyncedOrigin, resumeCommand } from "./common.ts";
 import { locale, t } from "./i18n.ts";
 
 /**
@@ -195,7 +195,7 @@ async function continueIn(i: number, target: Source): Promise<void> {
   const text = handoffPrompt(conv);
   await navigator.clipboard.writeText(text).catch(() => {});
   await chrome.storage.local.set({ handoff: { target, text, at: Date.now() } });
-  await chrome.tabs.create({ url: to.url });
+  await chrome.tabs.create({ url: await onSyncedOrigin(target, to.url) });
   window.close();
 }
 

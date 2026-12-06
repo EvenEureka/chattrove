@@ -4,7 +4,7 @@ import { type LocalLink, type LocalStatus, type Msg, SITE, WEB_SOURCES } from ".
 
 const PAGE = "ui/search.html";
 
-const CONTENT: { match: string; file: string }[] = WEB_SOURCES().map((s) => ({ match: SITE[s]!.match, file: `content/${s}.js` }));
+const CONTENT: { match: string | string[]; file: string }[] = WEB_SOURCES().map((s) => ({ match: SITE[s]!.match, file: `content/${s}.js` }));
 
 /**
  * Tabs that were open before the extension was installed have no content

@@ -3,7 +3,7 @@
 One search box for every conversation you have had with an AI.
 
 You remember discussing something with an AI, but not with which one. ChatTrove
-collects your conversations from ChatGPT, Claude, Gemini, DeepSeek, Claude Code and Codex
+collects your conversations from ChatGPT, Claude, Gemini, DeepSeek, Kimi, Claude Code and Codex
 into one local library in your browser and searches all of them at once.
 Nothing is uploaded anywhere.
 
@@ -17,6 +17,7 @@ Nothing is uploaded anywhere.
 | Claude (web) | Synced from your signed-in tab | Yes |
 | Gemini (web) | Synced from your signed-in tab | Yes |
 | DeepSeek (web) | Synced from your signed-in tab | Yes |
+| Kimi (www.kimi.com and www.kimi.ai) | Synced from your signed-in tab | Yes |
 | Claude Code | Pulled from `chattrove serve`, or searched in the terminal | Yes |
 | Codex | Pulled from `chattrove serve`, or searched in the terminal | Yes |
 
@@ -45,7 +46,7 @@ Press **Alt+Shift+F** (or click the ChatTrove icon), type, press **Enter**.
 |---|---|
 | Enter | Go back to the original conversation, scrolled to the message that matched. For a Claude Code or Codex session, copy its resume command. |
 | Ctrl/Cmd + Enter | Read the conversation in the Library page. |
-| Alt + 1 / 2 / 3 / 4 | Continue the conversation in ChatGPT / Claude / Gemini / DeepSeek: a new chat opens with it written in the message box. Nothing is sent until you press send. |
+| Alt + 1 … 5 | Continue the conversation in ChatGPT / Claude / Gemini / DeepSeek / Kimi: a new chat opens with it written in the message box. Nothing is sent until you press send. |
 | Up / Down | Move through results. |
 
 Every word must appear in the conversation; put a phrase in `"quotes"` to match
@@ -121,7 +122,7 @@ if Playwright's Chromium is not installed). Design notes are in
 
 - Sync relies on the endpoints the three web apps use for themselves; they are
   undocumented and can change. When one does, the red mark appears.
-- Kimi, Yuanbao (Hunyuan), MiniMax and Doubao are not supported yet. Adding a site takes one adapter file
+- Yuanbao (Hunyuan), MiniMax and Doubao are not supported yet. Adding a site takes one adapter file
   (list conversations, fetch one) plus a row in `src/extension/messages.ts`; see `deepseekAdapter.ts`.
 - Search by meaning indexes on the CPU; a library of several hundred
   conversations takes minutes the first time.
@@ -132,11 +133,11 @@ Privacy: [PRIVACY.md](PRIVACY.md).
 
 ## 中文说明
 
-ChatTrove 把你在 ChatGPT、Claude、Gemini、DeepSeek、Claude Code、Codex 里的对话汇集到浏览器本地的一个库里，用一个搜索框同时搜索全部对话。数据只保存在本机浏览器，不上传。
+ChatTrove 把你在 ChatGPT、Claude、Gemini、DeepSeek、Kimi、Claude Code、Codex 里的对话汇集到浏览器本地的一个库里，用一个搜索框同时搜索全部对话。数据只保存在本机浏览器，不上传。
 
 - **用法**：按 Alt+Shift+F（或点工具栏图标），输入，回车跳回原对话并滚动到命中的那句话；Ctrl/Cmd+回车在“对话库”页面阅读全文。
-- **在另一个 AI 里继续**：Alt+1/2/3/4 分别在 ChatGPT / Claude / Gemini / DeepSeek 新开对话，并把找到的对话写进输入框，由你自己按发送。
-- **同步**：不用操作。安装后打开 ChatGPT、Claude、Gemini、DeepSeek 就会自动同步全部历史（含 ChatGPT 的 Projects）。同步失败时工具栏图标出现红色标记，“对话库”页面写明原因。
+- **在另一个 AI 里继续**：Alt+1…5 分别在 ChatGPT / Claude / Gemini / DeepSeek / Kimi 新开对话，并把找到的对话写进输入框，由你自己按发送。
+- **同步**：不用操作。安装后打开 ChatGPT、Claude、Gemini、DeepSeek、Kimi 就会自动同步全部历史（含 ChatGPT 的 Projects）。同步失败时工具栏图标出现红色标记，“对话库”页面写明原因。
 - **按意思搜索**（可选）：在“对话库 → 来源”里打开，首次下载 118 MB 模型，之后在浏览器本地运行。
 - **Claude Code、Codex**：在保存会话的机器上运行 `node dist/chattrove.mjs search 关键词` 直接在终端里搜；或运行 `node dist/chattrove.mjs serve`，把它打印的地址和令牌填进“对话库 → 来源 → 本机会话”，扩展每 5 分钟自动拉取。会话在远程机器上时先用 `ssh -L 8765:127.0.0.1:8765 主机` 转发端口。
 - **搜索**：按子串匹配，中文不需要分词；多个词要求同时出现；加引号为精确短语。

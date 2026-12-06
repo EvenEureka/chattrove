@@ -6,7 +6,7 @@ ChatTrove has no server and no account. The extension does not collect, transmit
 
 ## What the extension reads
 
-- On chatgpt.com, claude.ai, gemini.google.com and chat.deepseek.com it reads your own conversation history, using the session you are already signed in with, through the same requests those pages make for themselves.
+- On chatgpt.com, claude.ai, gemini.google.com, chat.deepseek.com, www.kimi.com and www.kimi.ai it reads your own conversation history, using the session you are already signed in with, through the same requests those pages make for themselves.
 - If you connect it to `chattrove serve`, it reads your Claude Code and Codex sessions from that program on your own machine (address 127.0.0.1), using a token you enter.
 - Files you import by hand.
 
@@ -18,7 +18,7 @@ Everything is stored in the extension's own storage (IndexedDB) inside your brow
 
 | To | When | What is sent |
 |---|---|---|
-| chatgpt.com, claude.ai, gemini.google.com, chat.deepseek.com | While a tab of that site is open | Requests for your own history, with your existing sign-in. Nothing from other sites. |
+| chatgpt.com, claude.ai, gemini.google.com, chat.deepseek.com, www.kimi.com, www.kimi.ai | While a tab of that site is open | Requests for your own history, with your existing sign-in. Nothing from other sites. |
 | 127.0.0.1 / localhost | Only after you set up Local sessions | The token you entered. |
 | huggingface.co | Only if you turn on Search by meaning, once | A download of a public model file (about 118 MB). No conversation text and no query is sent; the model then runs inside the browser. |
 
@@ -40,7 +40,7 @@ Library page → Sources → **Delete all local data**, or remove the extension.
 | `scripting` | Start syncing in chat tabs that were already open when the extension was installed. |
 | `offscreen` | Keep the search index (and the optional model) in memory so the popup opens fast. |
 | `alarms` | Ask `chattrove serve` for new sessions every few minutes. |
-| Site access to the four chat sites | Read your history there and scroll to the message you searched for. |
+| Site access to the chat sites | Read your history there and scroll to the message you searched for. |
 | Site access to 127.0.0.1 / localhost | Talk to `chattrove serve` on your own machine. |
 
 ## Contact

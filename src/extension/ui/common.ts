@@ -28,3 +28,10 @@ export function resumeCommand(c: { source: Source; nativeId: string }): string |
   if (c.source === "codex") return `codex resume ${c.nativeId}`;
   return null;
 }
+
+/** A site with more than one address (Kimi) opens on the one the user's history was last synced from. */
+export async function onSyncedOrigin(source: Source, url: string): Promise<string> {
+  const key = `origin:${source}`;
+  const origin = (await chrome.storage.local.get(key))[key];
+  return typeof origin === "string" && origin.startsWith("https://") ? origin + new URL(url).pathname : url;
+}

@@ -8,7 +8,7 @@ ChatTrove: search all your AI chats
 
 ## Summary (132 characters max)
 
-Search every AI chat in one box: ChatGPT, Claude, Gemini, DeepSeek, Claude Code, Codex. Stored locally, nothing uploaded.
+Search every AI chat in one box: ChatGPT, Claude, Gemini, DeepSeek, Kimi, Claude Code, Codex. Stored locally, never uploaded.
 
 ## Category
 
@@ -18,12 +18,12 @@ Productivity → Tools
 
 You remember discussing it with an AI. You don't remember which one.
 
-ChatTrove gathers your conversations from ChatGPT, Claude, Gemini and DeepSeek into one library in your browser. Press Alt+Shift+F, type a few words, press Enter: you are back in the original conversation, scrolled to the message you were looking for.
+ChatTrove gathers your conversations from ChatGPT, Claude, Gemini, DeepSeek and Kimi into one library in your browser. Press Alt+Shift+F, type a few words, press Enter: you are back in the original conversation, scrolled to the message you were looking for.
 
-• Installs and syncs by itself. Open ChatGPT, Claude, Gemini or DeepSeek once; your whole history is indexed, and new conversations are picked up as you go.
+• Installs and syncs by itself. Open ChatGPT, Claude, Gemini, DeepSeek or Kimi once; your whole history is indexed, and new conversations are picked up as you go.
 • Jumps to the sentence, not just the conversation.
 • Search by meaning (optional). Finds the conversation even when you remember the idea and not the words. The model runs inside your browser.
-• Continue in another assistant. Alt+1–4 opens a new chat in ChatGPT, Claude, Gemini or DeepSeek with the conversation you found already written in the message box.
+• Continue in another assistant. Alt+1–5 opens a new chat in ChatGPT, Claude, Gemini, DeepSeek or Kimi with the conversation you found already written in the message box.
 • Coding sessions too. A small command-line tool brings in Claude Code and Codex sessions, or searches them from the terminal.
 • Private by construction. No account, no server, no analytics. Your conversations stay in your browser profile.
 
@@ -41,7 +41,7 @@ Search the user's own AI conversation history across assistants and return to th
 - scripting: inject the sync script into chat tabs that were open before installation, so the user does not have to reload them.
 - offscreen: one hidden document keeps the search index and the optional embedding model in memory.
 - alarms: poll the user's own local `chattrove serve` every five minutes.
-- Host access chatgpt.com, claude.ai, gemini.google.com, chat.deepseek.com: read the signed-in user's own conversations and scroll to a search hit.
+- Host access chatgpt.com, claude.ai, gemini.google.com, chat.deepseek.com, www.kimi.com, www.kimi.ai: read the signed-in user's own conversations and scroll to a search hit.
 - Host access 127.0.0.1, localhost: fetch local coding sessions from the companion command-line tool; used only after the user enters its address and token.
 - Remote code: none. The WebAssembly runtime for the model ships inside the package; only model weights are downloaded, and only after the user opts in.
 

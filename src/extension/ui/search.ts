@@ -4,7 +4,7 @@ import { buildIndex, highlightRanges, parseQuery, search, type SearchIndex, type
 import { type Conversation, type Source, SOURCE_LABEL, SOURCES, zeroCounts } from "../../core/types.ts";
 import { allConversations, clearAll, putConversations } from "../db.ts";
 import { type LocalLink, type LocalStatus, type Msg, type QueryReply, type SemanticStatus, SITE } from "../messages.ts";
-import { appendMarked, el, fmtDate, resumeCommand } from "./common.ts";
+import { appendMarked, el, fmtDate, onSyncedOrigin, resumeCommand } from "./common.ts";
 import { type Key, locale, t } from "./i18n.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -174,7 +174,7 @@ function renderDetail(r: SearchResult | null): void {
         const text = handoffPrompt(c);
         await navigator.clipboard.writeText(text).catch(() => {});
         await chrome.storage.local.set({ handoff: { target: target.source, text, at: Date.now() } });
-        await chrome.tabs.create({ url: target.url });
+        await chrome.tabs.create({ url: await onSyncedOrigin(target.source, target.url) });
       };
       wrap.append(b);
     }
@@ -271,7 +271,7 @@ async function startSync(source: Source): Promise<void> {
     }
   }
   await chrome.storage.local.remove(`lastSync:${source}`);
-  await chrome.tabs.create({ url: site.home, active: false });
+  await chrome.tabs.create({ url: await onSyncedOrigin(source, site.home), active: false });
   statusEl.textContent = t("opened", { site: name });
 }
 

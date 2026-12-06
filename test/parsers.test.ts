@@ -242,3 +242,29 @@ test("DeepSeek: keeps what was typed and answered on the current branch, drops r
   ]);
   assert.equal(parseDeepSeek({ chat_session: { id: "x" }, chat_messages: [] }), null);
 });
+
+test("Kimi: messages arrive newest first; text blocks are kept, reasoning and stages dropped", async () => {
+  const { parseKimi } = await import("../src/core/parsers/kimi.ts");
+  const conv = parseKimi(
+    {
+      chat: { id: "c-1", name: "卡尔曼滤波", createTime: "2026-12-06T10:00:00.000000Z", updateTime: "2026-12-06T10:05:00.000000Z" },
+      messages: [
+        { id: "m4", parentId: "m3", role: "assistant", createTime: "2026-12-06T10:05:00Z", blocks: [{ multiStage: {} }, { think: { content: "hidden" } }, { text: { content: "增益决定信多少传感器。" } }] },
+        { id: "m3", parentId: "m2", role: "user", blocks: [{ text: { content: "增益是什么？" } }] },
+        { id: "m2", parentId: "m1", role: "assistant", blocks: [{ think: { content: "hidden" } }, { text: { content: "先预测再修正。" } }] },
+        { id: "m1", parentId: "m0", role: "user", blocks: [{ text: { content: "什么是卡尔曼滤波" } }] },
+        { id: "m0", parentId: "", role: "system", blocks: [] },
+      ],
+    },
+    "https://www.kimi.ai",
+  );
+  assert.ok(conv);
+  assert.equal(conv.url, "https://www.kimi.ai/chat/c-1");
+  assert.equal(conv.updatedAt, Date.parse("2026-12-06T10:05:00Z"));
+  assert.deepEqual(conv.messages.map((m) => [m.role, m.text]), [
+    ["user", "什么是卡尔曼滤波"],
+    ["assistant", "先预测再修正。"],
+    ["user", "增益是什么？"],
+    ["assistant", "增益决定信多少传感器。"],
+  ]);
+});

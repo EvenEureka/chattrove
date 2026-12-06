@@ -76,6 +76,8 @@ export async function runSync(adapter: SiteAdapter): Promise<void> {
   };
   try {
     await report("running");
+    // A site with more than one address (Kimi) is continued on the one the user is signed in to.
+    await chrome.storage.local.set({ [`origin:${source}`]: location.origin }).catch(() => {});
     const knownRes = await send({ type: "known", source });
     const known: Record<string, number> = knownRes?.known ?? {};
     // Conversations that held no readable text last time; skipped until they change.

@@ -33,11 +33,13 @@ export type Msg =
  */
 export const WEB_SOURCES = (): Source[] => Object.keys(SITE) as Source[];
 
-export const SITE: Partial<Record<Source, { match: string; home: string }>> = {
+export const SITE: Partial<Record<Source, { match: string | string[]; home: string }>> = {
   chatgpt: { match: "https://chatgpt.com/*", home: "https://chatgpt.com/" },
   claude: { match: "https://claude.ai/*", home: "https://claude.ai/new" },
   gemini: { match: "https://gemini.google.com/*", home: "https://gemini.google.com/app" },
   deepseek: { match: "https://chat.deepseek.com/*", home: "https://chat.deepseek.com/" },
+  // Kimi has a mainland site and an international one, with separate sign-ins.
+  kimi: { match: ["https://www.kimi.com/*", "https://www.kimi.ai/*"], home: "https://www.kimi.com/" },
 };
 
 /** A search result as the engine sends it: enough to show a row and to act on it, without the message texts. */

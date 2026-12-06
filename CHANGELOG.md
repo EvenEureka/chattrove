@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 (2026-12-06)
+
+- Kimi: full-history sync from the signed-in tab on both www.kimi.com and www.kimi.ai (they have separate sign-ins), jump to the matching message, and "continue in Kimi" (Alt+5), which opens on the Kimi address the history was synced from. Checked on a real www.kimi.ai account with one two-turn conversation: listed, all 4 messages read with reasoning left out, link and times correct, all 4 located on the page, the message box accepts the prepared text. Paging through a long list or a long conversation was checked with a page size of 2 on that conversation only; www.kimi.com was not checked (no signed-in session there).
+- Not done: Yuanbao (Hunyuan), MiniMax, Doubao.
+
 ## 0.6.0 (2026-12-06)
 
 - DeepSeek: full-history sync from the signed-in tab, jump to the matching message, and "continue in DeepSeek" (Alt+4). Checked on a real account: 12 of 12 conversations and all 90 messages read, list and detail times agree, the message box accepts the prepared text.

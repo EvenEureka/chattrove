@@ -1,11 +1,15 @@
-export type Source = "chatgpt" | "claude" | "gemini" | "claude-code" | "codex";
+export type Source = "chatgpt" | "claude" | "gemini" | "deepseek" | "claude-code" | "codex";
 
-export const SOURCES: Source[] = ["chatgpt", "claude", "gemini", "claude-code", "codex"];
+export const SOURCES: Source[] = ["chatgpt", "claude", "gemini", "deepseek", "claude-code", "codex"];
+
+/** A count of zero for every source. */
+export const zeroCounts = (): Record<Source, number> => Object.fromEntries(SOURCES.map((s) => [s, 0])) as Record<Source, number>;
 
 export const SOURCE_LABEL: Record<Source, string> = {
   chatgpt: "ChatGPT",
   claude: "Claude",
   gemini: "Gemini",
+  deepseek: "DeepSeek",
   "claude-code": "Claude Code",
   codex: "Codex",
 };

@@ -1,7 +1,7 @@
 import { probesFor } from "../../core/locate.ts";
 import { buildIndex, parseQuery, search, type SearchIndex } from "../../core/search.ts";
 import { chunksFor, type ConvVectors, topMatches } from "../../core/semantic.ts";
-import { type Conversation, type Source, SOURCES } from "../../core/types.ts";
+import { type Conversation, type Source, SOURCES, zeroCounts } from "../../core/types.ts";
 import { allConversations, allVectors, getConversations, putVectors } from "../db.ts";
 import type { Hit, Msg, QueryReply, SemanticStatus } from "../messages.ts";
 import { DIM, embed, loadModel } from "./embedder.ts";
@@ -39,7 +39,7 @@ function currentIndex(): SearchIndex {
 }
 
 function counts(): Record<Source, number> {
-  const out: Record<Source, number> = { chatgpt: 0, claude: 0, gemini: 0, "claude-code": 0, codex: 0 };
+  const out = zeroCounts();
   for (const c of convs.values()) out[c.source]++;
   return out;
 }

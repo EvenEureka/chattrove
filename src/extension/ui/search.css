@@ -11,6 +11,7 @@
   --chatgpt: #0f8a6c;
   --claude: #c2622d;
   --gemini: #3b6fd9;
+  --deepseek: #4d6bfe;
   --claude-code: #8a4fc2;
   --codex: #4a5560;
   color-scheme: light;
@@ -29,6 +30,7 @@
     --chatgpt: #37c3a1;
     --claude: #e89263;
     --gemini: #7ea3f2;
+    --deepseek: #8fa2ff;
     --claude-code: #b98be6;
     --codex: #a6b1bc;
     color-scheme: dark;
@@ -96,6 +98,7 @@ button.danger { color: var(--danger); }
 [data-source="chatgpt"] { --c: var(--chatgpt); }
 [data-source="claude"] { --c: var(--claude); }
 [data-source="gemini"] { --c: var(--gemini); }
+[data-source="deepseek"] { --c: var(--deepseek); }
 [data-source="claude-code"] { --c: var(--claude-code); }
 [data-source="codex"] { --c: var(--codex); }
 

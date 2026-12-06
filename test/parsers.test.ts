@@ -215,3 +215,30 @@ test("Gemini: turns arrive newest first and are read back in the order they were
   );
   assert.equal(parseGemini("empty", []), null);
 });
+
+test("DeepSeek: keeps what was typed and answered on the current branch, drops reasoning and tips", async () => {
+  const { parseDeepSeek } = await import("../src/core/parsers/deepseek.ts");
+  const msg = (id: number, parent: number | null, role: string, fragments: { type: string; content: string }[]) => ({ message_id: id, parent_id: parent, role, inserted_at: 1790000000 + id, fragments });
+  const conv = parseDeepSeek({
+    chat_session: { id: "abc-1", title: "梯度裁剪", updated_at: 1790000100.5, inserted_at: 1790000000.25, current_message_id: 5 },
+    chat_messages: [
+      msg(1, null, "USER", [{ type: "REQUEST", content: "梯度裁剪是做什么的？" }]),
+      msg(2, 1, "ASSISTANT", [{ type: "THINK", content: "the user asks about clipping" }, { type: "RESPONSE", content: "它限制梯度的范数。" }, { type: "TIP", content: "内容由 AI 生成" }]),
+      msg(3, 2, "USER", [{ type: "REQUEST", content: "first wording, later edited" }]),
+      msg(4, 2, "USER", [{ type: "REQUEST", content: "阈值怎么选？" }]),
+      msg(5, 4, "ASSISTANT", [{ type: "RESPONSE", content: "从 1.0 开始试。" }]),
+    ],
+  });
+  assert.ok(conv);
+  assert.equal(conv.id, "deepseek:abc-1");
+  assert.equal(conv.url, "https://chat.deepseek.com/a/chat/s/abc-1");
+  assert.equal(conv.title, "梯度裁剪");
+  assert.equal(conv.updatedAt, 1790000100500);
+  assert.deepEqual(conv.messages.map((m) => [m.role, m.text]), [
+    ["user", "梯度裁剪是做什么的？"],
+    ["assistant", "它限制梯度的范数。"],
+    ["user", "阈值怎么选？"],
+    ["assistant", "从 1.0 开始试。"],
+  ]);
+  assert.equal(parseDeepSeek({ chat_session: { id: "x" }, chat_messages: [] }), null);
+});

@@ -1,7 +1,7 @@
 import { HANDOFF_TARGETS, handoffPrompt } from "../../core/handoff.ts";
-import { type Source, SOURCE_LABEL, SOURCES } from "../../core/types.ts";
+import { type Source, SOURCE_LABEL, SOURCES, zeroCounts } from "../../core/types.ts";
 import { getConversations } from "../db.ts";
-import { type Hit, type Msg, type QueryReply, type SemanticStatus, SITE } from "../messages.ts";
+import { type Hit, type Msg, type QueryReply, type SemanticStatus, SITE, WEB_SOURCES } from "../messages.ts";
 import { appendMarked, el, fmtDate, resumeCommand } from "./common.ts";
 import { locale, t } from "./i18n.ts";
 
@@ -10,7 +10,7 @@ import { locale, t } from "./i18n.ts";
  *  - Enter goes back to the original conversation, at the message that matched
  *    (for a coding session it copies the resume command);
  *  - Ctrl/Cmd+Enter opens it in the library page to read in full;
- *  - Alt+1/2/3 continues the conversation in ChatGPT, Claude or Gemini.
+ *  - Alt+1…4 continues the conversation in ChatGPT, Claude, Gemini or DeepSeek.
  * Searching is done by the engine document, so the popup holds no data itself.
  */
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -19,7 +19,7 @@ const resultsEl = $("results");
 const chips = $("chips");
 const statusEl = $("status");
 
-let counts: Record<Source, number> = { chatgpt: 0, claude: 0, gemini: 0, "claude-code": 0, codex: 0 };
+let counts: Record<Source, number> = zeroCounts();
 let enabled = new Set<Source>(SOURCES);
 let hits: Hit[] = [];
 let selected = 0;
@@ -81,7 +81,7 @@ function render(): void {
   if (total === 0) {
     const box = el("div", "empty");
     box.append(el("h2", undefined, t("popupEmptyTitle")));
-    for (const s of ["chatgpt", "claude", "gemini"] as Source[]) {
+    for (const s of WEB_SOURCES()) {
       const p = el("p");
       const a = el("a", undefined, SITE[s]!.home.replace(/^https:\/\//, "").replace(/\/.*$/, ""));
       a.href = SITE[s]!.home;
@@ -202,7 +202,7 @@ async function continueIn(i: number, target: Source): Promise<void> {
 // ---------- status line ----------
 
 async function showStatus(): Promise<void> {
-  const web: Source[] = ["chatgpt", "claude", "gemini"];
+  const web = WEB_SOURCES();
   const stored = await chrome.storage.local.get(web.map((s) => `sync:${s}`));
   const running: string[] = [];
   const failed: string[] = [];
@@ -251,7 +251,7 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "Enter") {
     e.preventDefault();
     void open(selected, e.metaKey || e.ctrlKey);
-  } else if (e.altKey && ["Digit1", "Digit2", "Digit3"].includes(e.code)) {
+  } else if (e.altKey && /^Digit[1-9]$/.test(e.code) && Number(e.code.slice(5)) <= HANDOFF_TARGETS.length) {
     e.preventDefault();
     void continueIn(selected, HANDOFF_TARGETS[Number(e.code.slice(5)) - 1].source);
   }

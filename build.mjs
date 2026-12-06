@@ -11,7 +11,7 @@ const common = { bundle: true, target: "chrome116", logLevel: "warning", legalCo
 await build({ ...common, entryPoints: ["src/extension/background.ts"], outfile: `${out}/background.js`, format: "esm" });
 await build({
   ...common,
-  entryPoints: ["src/extension/content/chatgpt.ts", "src/extension/content/claude.ts", "src/extension/content/gemini.ts"],
+  entryPoints: ["src/extension/content/chatgpt.ts", "src/extension/content/claude.ts", "src/extension/content/gemini.ts", "src/extension/content/deepseek.ts"],
   outdir: `${out}/content`,
   format: "iife",
 });

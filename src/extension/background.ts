@@ -1,14 +1,10 @@
 import { knownFor, putConversations, setProjects } from "./db.ts";
 import { importText } from "../core/importer.ts";
-import type { LocalLink, LocalStatus, Msg } from "./messages.ts";
+import { type LocalLink, type LocalStatus, type Msg, SITE, WEB_SOURCES } from "./messages.ts";
 
 const PAGE = "ui/search.html";
 
-const CONTENT: { match: string; file: string }[] = [
-  { match: "https://chatgpt.com/*", file: "content/chatgpt.js" },
-  { match: "https://claude.ai/*", file: "content/claude.js" },
-  { match: "https://gemini.google.com/*", file: "content/gemini.js" },
-];
+const CONTENT: { match: string; file: string }[] = WEB_SOURCES().map((s) => ({ match: SITE[s]!.match, file: `content/${s}.js` }));
 
 /**
  * Tabs that were open before the extension was installed have no content
@@ -93,7 +89,7 @@ chrome.runtime.onStartup.addListener(() => void ensureEngine());
 
 /** A red mark on the toolbar icon while the last sync of any site failed, so a silent break does not go unnoticed. */
 async function showBadge(): Promise<void> {
-  const keys = ["sync:chatgpt", "sync:claude", "sync:gemini", "sync:local"];
+  const keys = [...WEB_SOURCES().map((s) => `sync:${s}`), "sync:local"];
   const stored = await chrome.storage.local.get(keys);
   const failing = keys.filter((k) => (stored[k] as { state?: string } | undefined)?.state === "error");
   await chrome.action.setBadgeBackgroundColor({ color: "#a32d2d" });

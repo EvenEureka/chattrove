@@ -27,10 +27,17 @@ export type Msg =
   /** search page → content script: sync now. */
   | { type: "sync" };
 
+/**
+ * The chat sites that sync from a signed-in tab. Adding a site means one row here, an adapter and a
+ * content entry file named after the source, and the matching lines in manifest.json and build.mjs.
+ */
+export const WEB_SOURCES = (): Source[] => Object.keys(SITE) as Source[];
+
 export const SITE: Partial<Record<Source, { match: string; home: string }>> = {
   chatgpt: { match: "https://chatgpt.com/*", home: "https://chatgpt.com/" },
   claude: { match: "https://claude.ai/*", home: "https://claude.ai/new" },
   gemini: { match: "https://gemini.google.com/*", home: "https://gemini.google.com/app" },
+  deepseek: { match: "https://chat.deepseek.com/*", home: "https://chat.deepseek.com/" },
 };
 
 /** A search result as the engine sends it: enough to show a row and to act on it, without the message texts. */

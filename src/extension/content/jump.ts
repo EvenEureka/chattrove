@@ -82,6 +82,17 @@ function scroller(): HTMLElement | null {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+async function sweep(pane: HTMLElement, probes: string[], strong: (p: number) => boolean, started: number): Promise<HTMLElement | null> {
+  while (Date.now() - started < GIVE_UP_MS) {
+    const hit = findOnPage(probes);
+    if (hit && strong(hit.probe)) return hit.element;
+    if (pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 2) return null;
+    pane.scrollTop += Math.max(200, pane.clientHeight * 0.8);
+    await sleep(350);
+  }
+  return null;
+}
+
 /**
  * Looks for the message until it is found or time runs out. Some chat pages
  * only render the latest messages until the reader scrolls up, so after a
@@ -102,7 +113,10 @@ async function seek(probes: string[]): Promise<HTMLElement | null> {
       const pane = scroller();
       if (pane) {
         // Height no longer growing after a scroll to the top: everything is rendered, a strong match will not appear.
-        if (pane.scrollTop === 0 && pane.scrollHeight === lastHeight && Date.now() - started > 6000) break;
+        if (pane.scrollTop === 0 && pane.scrollHeight === lastHeight && Date.now() - started > 6000) {
+          // Some pages only keep the messages near the viewport in the document. Walk down the conversation a screen at a time.
+          return (await sweep(pane, probes, strong, started)) ?? weak;
+        }
         lastHeight = pane.scrollHeight;
         pane.scrollTop = 0;
       } else if (Date.now() - started > 6000) break;

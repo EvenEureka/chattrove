@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 (2026-12-06)
+
+- DeepSeek: full-history sync from the signed-in tab, jump to the matching message, and "continue in DeepSeek" (Alt+4). Checked on a real account: 12 of 12 conversations and all 90 messages read, list and detail times agree, the message box accepts the prepared text.
+- Jump works on pages that only keep the messages near the viewport in the document (DeepSeek does): when a message is not found after loading, the conversation is walked a screen at a time. On a real 18-message DeepSeek conversation, 9 of 9 answers were located this way; before, 3 of 9.
+- Chat sites are listed in one table (`SITE` in `src/extension/messages.ts`); the background script, the popup and the failure badge read from it, so a new site is an adapter file plus one row.
+- Not done: Kimi, Yuanbao (Hunyuan), MiniMax, Doubao. No signed-in session was available for the first three, and Doubao refuses the connection from this region.
+
 ## 0.5.0 (2026-12-06)
 
 - Coding sessions without importing by hand. `chattrove search WORDS…` searches Claude Code and Codex sessions in the terminal and prints the resume command for each. `chattrove serve` hands them to the extension, which pulls what changed every five minutes (Library → Sources → Local sessions). The server listens on 127.0.0.1, requires a token and refuses requests addressed to any other host name. Parsed sessions are cached, so only new or changed files are read again.

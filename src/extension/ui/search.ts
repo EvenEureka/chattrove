@@ -1,7 +1,7 @@
 import { HANDOFF_TARGETS, handoffPrompt } from "../../core/handoff.ts";
 import { importText } from "../../core/importer.ts";
 import { buildIndex, highlightRanges, parseQuery, search, type SearchIndex, type SearchResult } from "../../core/search.ts";
-import { type Conversation, type Source, SOURCE_LABEL, SOURCES } from "../../core/types.ts";
+import { type Conversation, type Source, SOURCE_LABEL, SOURCES, zeroCounts } from "../../core/types.ts";
 import { allConversations, clearAll, putConversations } from "../db.ts";
 import { type LocalLink, type LocalStatus, type Msg, type QueryReply, type SemanticStatus, SITE } from "../messages.ts";
 import { appendMarked, el, fmtDate, resumeCommand } from "./common.ts";
@@ -19,7 +19,7 @@ const detailEl = $("detail");
 const LONG_MESSAGE = 6000;
 
 let index: SearchIndex = buildIndex([]);
-let counts: Record<Source, number> = { chatgpt: 0, claude: 0, gemini: 0, "claude-code": 0, codex: 0 };
+let counts: Record<Source, number> = zeroCounts();
 let enabled = new Set<Source>(SOURCES);
 let results: SearchResult[] = [];
 let selected = -1;
@@ -28,7 +28,7 @@ let selected = -1;
 
 async function reload(): Promise<void> {
   const all = await allConversations();
-  counts = { chatgpt: 0, claude: 0, gemini: 0, "claude-code": 0, codex: 0 };
+  counts = zeroCounts();
   for (const c of all) counts[c.source]++;
   index = buildIndex(all);
   renderChips();

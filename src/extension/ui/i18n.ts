@@ -50,7 +50,7 @@ const STRINGS = {
   welcome2: ["Use Gemini as usual; each chat you open is saved.", "照常使用 Gemini，打开过的对话会自动保存。"],
   welcome3: ["For Claude Code and Codex, run the pack command on that machine and import the file.", "Claude Code 和 Codex：在那台机器上运行 pack 命令，再导入生成的文件。"],
   library: ["Library", "对话库"],
-  popupHint: ["↵ open · Ctrl/⌘ ↵ read · Alt+1/2/3 continue in ChatGPT/Claude/Gemini", "↵ 打开 · Ctrl/⌘ ↵ 阅读 · Alt+1/2/3 在 ChatGPT/Claude/Gemini 接着聊"],
+  popupHint: ["↵ open · Ctrl/⌘ ↵ read · Alt+1–4 continue in ChatGPT/Claude/Gemini/DeepSeek", "↵ 打开 · Ctrl/⌘ ↵ 阅读 · Alt+1–4 在 ChatGPT/Claude/Gemini/DeepSeek 接着聊"],
   popupSyncing: ["Syncing {what}", "同步中 {what}"],
   copiedCmd: ["Copied: {cmd}", "已复制：{cmd}"],
   popupEmptyTitle: ["Open each assistant once and ChatTrove fills up by itself", "把每个 AI 的网页打开一次，对话会自动同步进来"],

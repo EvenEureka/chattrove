@@ -21,6 +21,8 @@ await build({ ...common, entryPoints: ["src/extension/engine/engine.ts"], outdir
 await mkdir(`${out}/ort`, { recursive: true });
 for (const f of ["ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]) await cp(`node_modules/onnxruntime-web/dist/${f}`, `${out}/ort/${f}`);
 await cp("src/extension/engine/engine.html", `${out}/engine/engine.html`);
+await mkdir(`${out}/icons`, { recursive: true });
+for (const n of [16, 32, 48, 128]) await cp(`src/extension/icons/icon${n}.png`, `${out}/icons/icon${n}.png`);
 await build({
   bundle: true,
   platform: "node",

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 (2026-12-06)
+
+- Coding sessions without importing by hand. `chattrove search WORDS…` searches Claude Code and Codex sessions in the terminal and prints the resume command for each. `chattrove serve` hands them to the extension, which pulls what changed every five minutes (Library → Sources → Local sessions). The server listens on 127.0.0.1, requires a token and refuses requests addressed to any other host name. Parsed sessions are cached, so only new or changed files are read again.
+- ChatGPT Projects: each conversation carries its project's name, and typing the name finds the project's conversations. On a real account the 205 conversations of 17 projects were all already in the main list, so no content had been missing.
+- Sync failures are reported: a red mark on the toolbar icon, a line in the popup, and the reason next to the site in the Library page. Covers a failed request, an account that suddenly lists nothing, half or more of the conversations unreadable, and a wrong token or unknown server for local sessions.
+- Icons, a privacy policy (PRIVACY.md) and the Chrome Web Store listing text (store/LISTING.md).
+- The command-line tool is now `dist/chattrove.mjs` with `search`, `serve` and `pack`.
+- Not done: DeepSeek, Kimi and Doubao. No signed-in account was available to check them against, and unverified sync code is not shipped.
+
 ## 0.4.0 (2026-12-06)
 
 - Search by meaning (opt-in, Library page → Sources): finds conversations about the same thing even when they do not contain the words typed, and lists them under "About the same thing" after the word matches. The model (multilingual-e5-small, about 118 MB) is downloaded once from huggingface.co and then runs inside the browser; no conversation text leaves the machine. In the test set, 6 of 6 paraphrased queries (Chinese and English) put the right conversation first.

@@ -3,21 +3,28 @@ import type { Msg } from "./messages.ts";
 
 const PAGE = "ui/search.html";
 
-/** Clicking the toolbar icon opens the search page, or focuses it when it is already open. */
-async function openSearch(): Promise<void> {
-  const [page] = await chrome.runtime.getContexts({ contextTypes: [chrome.runtime.ContextType.TAB] });
-  if (page && page.tabId >= 0) {
-    await chrome.tabs.update(page.tabId, { active: true });
-    if (page.windowId >= 0) await chrome.windows.update(page.windowId, { focused: true });
-  } else {
-    await chrome.tabs.create({ url: chrome.runtime.getURL(PAGE) });
+const CONTENT: { match: string; file: string }[] = [
+  { match: "https://chatgpt.com/*", file: "content/chatgpt.js" },
+  { match: "https://claude.ai/*", file: "content/claude.js" },
+  { match: "https://gemini.google.com/*", file: "content/gemini.js" },
+];
+
+/**
+ * Tabs that were open before the extension was installed have no content
+ * script in them. Put it there, so sync starts without the user reloading anything.
+ */
+async function injectIntoOpenTabs(): Promise<void> {
+  for (const { match, file } of CONTENT) {
+    for (const tab of await chrome.tabs.query({ url: match })) {
+      if (tab.id === undefined) continue;
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: [file] }).catch(() => {});
+    }
   }
 }
 
-chrome.action.onClicked.addListener(() => void openSearch());
-
 chrome.runtime.onInstalled.addListener((details) => {
-  if (details.reason === "install") void openSearch();
+  void injectIntoOpenTabs();
+  if (details.reason === "install") void chrome.tabs.create({ url: chrome.runtime.getURL(PAGE) });
 });
 
 chrome.runtime.onMessage.addListener((msg: Msg, _sender, sendResponse) => {

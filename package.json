@@ -1,6 +1,6 @@
 {
   "name": "chattrove",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One search box for every AI conversation you have had: ChatGPT, Claude, Gemini, Claude Code, Codex.",
   "type": "module",
   "private": true,
@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "build": "node build.mjs",
     "pack": "node src/cli/pack.ts",
-    "e2e": "node build.mjs && node test/e2e/extension.e2e.mjs"
+    "e2e": "node build.mjs && node test/e2e/extension.e2e.mjs",
+    "live-harness": "esbuild test/e2e/live-harness.ts --bundle --format=iife --minify --target=chrome116 --outfile=dist/live-harness.js"
   },
   "engines": {
     "node": ">=22.18"

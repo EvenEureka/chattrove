@@ -4,10 +4,10 @@
   "version": "0.0.0",
   "description": "One search box for every AI conversation: ChatGPT, Claude, Gemini, Claude Code, Codex. Stored locally.",
   "minimum_chrome_version": "116",
-  "permissions": ["storage", "unlimitedStorage"],
+  "permissions": ["storage", "unlimitedStorage", "scripting"],
   "host_permissions": ["https://chatgpt.com/*", "https://claude.ai/*", "https://gemini.google.com/*"],
   "background": { "service_worker": "background.js", "type": "module" },
-  "action": { "default_title": "ChatTrove: search all AI conversations" },
+  "action": { "default_title": "ChatTrove: search all AI conversations", "default_popup": "ui/popup.html" },
   "commands": {
     "_execute_action": {
       "suggested_key": { "default": "Alt+Shift+F" },

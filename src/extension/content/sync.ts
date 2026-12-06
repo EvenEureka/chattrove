@@ -18,6 +18,7 @@ export interface SiteAdapter {
 const AUTO_SYNC_EVERY = 30 * 60 * 1000;
 const BETWEEN_REQUESTS = 250;
 const BATCH = 10;
+const PARALLEL = 3;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -40,6 +41,15 @@ export async function getJson(url: string, headers: Record<string, string> = {})
 
 let running = false;
 
+export interface SyncStatus {
+  state: "running" | "done" | "error";
+  done: number;
+  total: number;
+  saved: number;
+  at: number;
+  error?: string;
+}
+
 /**
  * Downloads every conversation that is new or has changed since the last sync.
  * The loop lives in the page, so it keeps going while the tab stays open.
@@ -51,48 +61,77 @@ export async function runSync(adapter: SiteAdapter): Promise<void> {
   let done = 0;
   let total = 0;
   let saved = 0;
+  const report = async (state: SyncStatus["state"], error?: string) => {
+    const status: SyncStatus = { state, done, total, saved, at: Date.now() };
+    if (error) status.error = error;
+    // Kept in storage as well, so a popup opened mid-sync can show where it stands.
+    await chrome.storage.local.set({ [`sync:${source}`]: status }).catch(() => {});
+    await send({ type: "progress", source, state, done, total, saved, error });
+  };
   try {
-    await send({ type: "progress", source, state: "running", done, total, saved });
+    await report("running");
     const knownRes = await send({ type: "known", source });
     const known: Record<string, number> = knownRes?.known ?? {};
+    // Conversations that held no readable text last time; skipped until they change.
+    const emptyKey = `empty:${source}`;
+    const empty = ((await chrome.storage.local.get(emptyKey))[emptyKey] ?? {}) as Record<string, number>;
     const heads = await adapter.list();
-    // Timestamps from a list and from a detail call can differ by rounding; one second of slack avoids refetching forever.
-    const todo = heads.filter((h) => known[h.nativeId] === undefined || (h.updatedAt !== undefined && h.updatedAt > known[h.nativeId] + 1000));
+    const todo = heads.filter((h) => {
+      const have = known[h.nativeId] ?? empty[h.nativeId];
+      return have === undefined || (h.updatedAt !== undefined && h.updatedAt > have + 1000);
+    });
     total = todo.length;
+    await report("running");
 
     let batch: Conversation[] = [];
     const flush = async () => {
       if (batch.length === 0) return;
-      const res = await send({ type: "upsert", conversations: batch });
-      if (res?.ok) saved += batch.length;
+      const sending = batch;
       batch = [];
+      const res = await send({ type: "upsert", conversations: sending });
+      if (res?.ok) saved += sending.length;
     };
 
-    for (const head of todo) {
-      try {
-        const conv = await adapter.fetch(head.nativeId);
-        if (conv) batch.push(conv);
-      } catch (e) {
-        console.warn("[ChatTrove] skipped", head.nativeId, e);
+    let next = 0;
+    const worker = async () => {
+      while (next < todo.length) {
+        const head = todo[next++];
+        try {
+          const conv = await adapter.fetch(head.nativeId);
+          if (conv) {
+            // The list and the detail call can disagree on the update time. Keep the later one,
+            // so the next sync sees this conversation as up to date instead of fetching it again.
+            if (head.updatedAt !== undefined && head.updatedAt > conv.updatedAt) conv.updatedAt = head.updatedAt;
+            batch.push(conv);
+          } else {
+            empty[head.nativeId] = head.updatedAt ?? Date.now();
+          }
+        } catch (e) {
+          console.warn("[ChatTrove] skipped", head.nativeId, e);
+        }
+        done++;
+        if (batch.length >= BATCH) await flush();
+        if (done % 5 === 0) await report("running");
+        await sleep(BETWEEN_REQUESTS);
       }
-      done++;
-      if (batch.length >= BATCH) await flush();
-      if (done % 5 === 0) await send({ type: "progress", source, state: "running", done, total, saved });
-      await sleep(BETWEEN_REQUESTS);
-    }
+    };
+    await Promise.all(Array.from({ length: PARALLEL }, worker));
     await flush();
-    await chrome.storage.local.set({ [`lastSync:${source}`]: Date.now() });
-    await send({ type: "progress", source, state: "done", done, total, saved });
+    await chrome.storage.local.set({ [`lastSync:${source}`]: Date.now(), [emptyKey]: empty });
+    await report("done");
   } catch (e) {
     console.warn("[ChatTrove] sync failed", e);
-    await send({ type: "progress", source, state: "error", done, total, saved, error: String(e instanceof Error ? e.message : e) });
+    await report("error", String(e instanceof Error ? e.message : e));
   } finally {
     running = false;
   }
 }
 
-/** Syncs when the search page asks, and on page load if the last sync is old. */
+/** Syncs when asked, and on page load if the last sync is old. Safe to call twice in one page. */
 export function install(adapter: SiteAdapter): void {
+  const g = globalThis as { __chattroveInstalled?: boolean };
+  if (g.__chattroveInstalled) return;
+  g.__chattroveInstalled = true;
   chrome.runtime.onMessage.addListener((msg: Msg) => {
     if (msg.type === "sync") void runSync(adapter);
   });

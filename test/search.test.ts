@@ -145,3 +145,12 @@ test("import: an unrelated file is reported as unknown, not as an error", () => 
   assert.equal(importText("notes.txt", "hello world").kind, "unknown");
   assert.equal(importText("data.json", "[1,2,3]").kind, "unknown");
 });
+
+test("a conversation known only by its title is still found and listed", () => {
+  const stub = conv("gemini", "stub", "Avis versus Payless", []);
+  const idx = buildIndex([stub, corpus[0]]);
+  const [r] = search(idx, "payless", { now: NOW });
+  assert.equal(r.conversation.nativeId, "stub");
+  assert.equal(r.snippet, null);
+  assert.equal(search(idx, "", { now: NOW }).length, 2);
+});

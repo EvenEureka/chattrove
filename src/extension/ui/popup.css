@@ -1,0 +1,48 @@
+/* The popup is the whole product for most uses: a box, a list, Enter. */
+html { height: auto; }
+body.popup {
+  width: 640px;
+  height: 520px;
+  display: flex;
+  flex-direction: column;
+}
+body.popup #q {
+  flex: none;
+  margin: 12px 12px 8px;
+  border-radius: 10px;
+}
+body.popup #results {
+  flex: 1;
+  min-height: 0;
+  border-right: 0;
+  border-top: 1px solid var(--line);
+}
+body.popup #results li { padding: 9px 14px 10px 16px; }
+body.popup .r-snip { -webkit-line-clamp: 2; }
+body.popup .empty { padding: 18px 20px; }
+body.popup .empty a { color: var(--accent); }
+body.popup .empty p { margin: 6px 0; }
+
+body.popup footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+body.popup #chips { padding: 0; gap: 4px; flex-wrap: nowrap; }
+body.popup .chip { padding: 1px 7px; font-size: 12px; gap: 4px; border-color: transparent; background: transparent; }
+body.popup .chip .name { display: none; }
+body.popup #status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+body.popup #library { color: var(--accent); white-space: nowrap; }
+kbd {
+  font: inherit;
+  font-size: 11px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+}

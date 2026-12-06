@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0 (2026-12-06)
+
+The minimal plugin: install, press the shortcut, type, Enter.
+
+- Popup search (toolbar icon or Alt+Shift+F): Enter goes back to the original conversation, Ctrl/Cmd+Enter opens it in the library page, arrow keys move. For a Claude Code or Codex session Enter copies the resume command.
+- Sync starts by itself: tabs already open at install time get the sync script injected, and each visit to ChatGPT or Claude syncs what changed. No button to press.
+- Gemini: every chat listed in the sidebar is saved by title, so older chats can be found and reopened before they have been opened once.
+- Fixed: ChatGPT conversations whose list and detail timestamps disagree were downloaded again on every sync.
+- Fixed: Gemini titles (the page markup differs from what 0.1.0 assumed).
+- Sync fetches three conversations at a time and remembers conversations with no readable text.
+- Verified against real signed-in accounts: ChatGPT (661 conversations listed) and Claude (184 listed) list, fetch and parse correctly; Gemini message and sidebar selectors match the live page.
+- The 0.1.0 search page stays as the Library page (reading, import, delete).
+
 ## 0.1.0 (2026-12-06)
 
 First version.

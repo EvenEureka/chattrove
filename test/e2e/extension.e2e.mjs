@@ -94,14 +94,114 @@ try {
   await page.waitForSelector("#results li[data-source]");
   assert.equal(await page.locator("#results li[data-source]").count(), 5);
 
+  // ---------- popup: type, Enter, land on the original ----------
+  const newPopup = async () => {
+    const p = await context.newPage();
+    p.on("pageerror", (e) => errors.push(String(e)));
+    await p.setViewportSize({ width: 640, height: 520 });
+    return p;
+  };
+  let popup = await newPopup();
+  await popup.goto(`chrome-extension://${id}/ui/popup.html`);
+  await popup.waitForSelector("#results li[data-source]");
+  await popup.fill("#q", "时延估计");
+  await popup.waitForFunction(() => document.querySelector("#results li .r-title")?.textContent === "论文摘要修改");
+  if (process.env.SHOT) {
+    await popup.fill("#q", "retry");
+    await popup.waitForFunction(() => document.querySelector("#results li .r-title")?.textContent === "Review the retry logic");
+    await popup.screenshot({ path: process.env.SHOT.replace(/\.png$/, "-popup.png") });
+    await popup.fill("#q", "时延估计");
+    await popup.waitForFunction(() => document.querySelector("#results li .r-title")?.textContent === "论文摘要修改");
+  }
+  // Ctrl+Enter opens the conversation in the library page, already selected.
+  // The popup closes itself once it has opened the page, so the key press may not get to report back.
+  const [reader] = await Promise.all([context.waitForEvent("page"), popup.keyboard.press("Control+Enter").catch(() => {})]);
+  await reader.waitForSelector("#detail .d-title");
+  assert.equal(await reader.textContent("#detail .d-title"), "论文摘要修改");
+  assert.equal(await reader.inputValue("#q"), "时延估计");
+  await reader.close();
+  popup = await newPopup();
+
+  // ---------- automatic sync from a (simulated) signed-in ChatGPT tab ----------
+  const remote = Array.from({ length: 7 }, (_, i) => ({
+    id: `live-${i}`,
+    title: `Synced chat ${i}`,
+    update_time: 1790000000 + i,
+    create_time: 1790000000,
+    current_node: "b",
+    mapping: {
+      a: { id: "a", parent: null, message: { author: { role: "user" }, content: { content_type: "text", parts: [`question ${i} about zebrafish`] } } },
+      b: { id: "b", parent: "a", message: { author: { role: "assistant" }, content: { content_type: "text", parts: [`answer ${i}`] } } },
+    },
+  }));
+  let detailCalls = 0;
+  await context.route("https://chatgpt.com/**", (route) => {
+    const url = new URL(route.request().url());
+    const json = (body) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
+    if (url.pathname === "/api/auth/session") return json({ accessToken: "test-token" });
+    if (url.pathname === "/backend-api/conversations") {
+      if (url.searchParams.get("is_archived") === "true") return json({ items: [] });
+      return json({ items: remote.map(({ id, title, update_time }) => ({ id, title, update_time: new Date(update_time * 1000).toISOString() })) });
+    }
+    const m = url.pathname.match(/^\/backend-api\/conversation\/(.+)$/);
+    if (m) {
+      detailCalls++;
+      // The detail call reports an older update time than the list, as the real site sometimes does.
+      const c = remote.find((r) => r.id === m[1]);
+      return json({ ...c, update_time: c.update_time - 50 });
+    }
+    return route.fulfill({ contentType: "text/html", body: "<!doctype html><title>ChatGPT</title><p>fake</p>" });
+  });
+  const site = await context.newPage();
+  await site.goto("https://chatgpt.com/");
+  await popup.goto(`chrome-extension://${id}/ui/popup.html`);
+  await popup.waitForFunction(() => document.querySelector('#chips .chip[data-source="chatgpt"] .n')?.textContent === "8", null, { timeout: 30000 });
+  await popup.fill("#q", "zebrafish");
+  await popup.waitForFunction(() => document.querySelectorAll("#results li[data-source]").length === 7);
+  assert.equal(detailCalls, 7);
+  // A second visit downloads nothing: the stored update time now covers the list's.
+  await worker.evaluate(() => chrome.storage.local.remove("lastSync:chatgpt"));
+  await site.reload();
+  await site.waitForTimeout(6000);
+  assert.equal(detailCalls, 7, "an unchanged conversation was downloaded again");
+  await site.close();
+
+  // ---------- size: a realistic library still opens fast ----------
+  if (process.env.SCALE) {
+    const filler = "The quick brown fox jumps over the lazy dog. 这是一段用来填充长度的中文文本。";
+    const big = [JSON.stringify({ format: "chattrove-bundle", version: 1 })];
+    for (let i = 0; i < Number(process.env.SCALE); i++) {
+      big.push(JSON.stringify(conv("chatgpt", `big-${i}`, `Bulk chat ${i}`, Array.from({ length: 12 }, (_, k) => `${filler.repeat(22)} token${i}x${k}`), 50 + (i % 300))));
+    }
+    const bigFile = join(work, "big.ndjson");
+    await writeFile(bigFile, big.join("\n"));
+    await page.click("#manage");
+    await page.setInputFiles("#file", bigFile);
+    await page.waitForFunction((n) => (document.querySelector("#status")?.textContent ?? "").includes(String(n)), Number(process.env.SCALE), { timeout: 120000 });
+    const t0 = Date.now();
+    await popup.goto(`chrome-extension://${id}/ui/popup.html`);
+    await popup.waitForSelector("#results li[data-source]");
+    const openMs = Date.now() - t0;
+    const searchMs = await popup.evaluate(async () => {
+      const q = document.querySelector("#q");
+      const t = performance.now();
+      q.value = "token777x3";
+      q.dispatchEvent(new Event("input"));
+      while (document.querySelectorAll("#results li[data-source]").length !== 1) await new Promise((r) => setTimeout(r, 5));
+      return Math.round(performance.now() - t);
+    });
+    console.log(`scale: ${process.env.SCALE} conversations (~${Math.round(big.join("").length / 1e6)} MB): popup ready in ${openMs} ms, search in ${searchMs} ms (includes 60 ms typing delay)`);
+  }
+  await popup.close();
+
   if (process.env.SHOT) {
     await page.fill("#q", "kalman gain");
     await page.waitForFunction(() => document.querySelectorAll("#results li[data-source]").length === 1);
     await page.click("#results li");
     await page.screenshot({ path: process.env.SHOT });
     await page.fill("#q", "");
-    await page.waitForFunction(() => document.querySelectorAll("#results li[data-source]").length === 5);
-    await page.click("#manage");
+    await page.waitForFunction(() => document.querySelectorAll("#results li[data-source]").length >= 5);
+    if (await page.isHidden("#panel")) await page.click("#manage");
     await page.screenshot({ path: process.env.SHOT.replace(/\.png$/, "-all.png") });
   }
   assert.deepEqual(errors, []);

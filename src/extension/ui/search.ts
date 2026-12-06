@@ -3,6 +3,7 @@ import { buildIndex, highlightRanges, parseQuery, search, type SearchIndex, type
 import { type Conversation, type Source, SOURCE_LABEL, SOURCES } from "../../core/types.ts";
 import { allConversations, clearAll, putConversations } from "../db.ts";
 import { type Msg, SITE } from "../messages.ts";
+import { appendMarked, el, fmtDate, resumeCommand } from "./common.ts";
 import { type Key, locale, t } from "./i18n.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -21,27 +22,6 @@ let counts: Record<Source, number> = { chatgpt: 0, claude: 0, gemini: 0, "claude
 let enabled = new Set<Source>(SOURCES);
 let results: SearchResult[] = [];
 let selected = -1;
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
-
-/** Appends `text` to `parent`, wrapping the given ranges in <mark>. Content is only ever set as text. */
-function appendMarked(parent: HTMLElement, text: string, ranges: [number, number][]): void {
-  let at = 0;
-  for (const [a, b] of ranges) {
-    if (a > at) parent.append(text.slice(at, a));
-    parent.append(el("mark", undefined, text.slice(a, b)));
-    at = b;
-  }
-  if (at < text.length) parent.append(text.slice(at));
-}
-
-const dateFmt = new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric" });
-const fmtDate = (ms: number) => (ms ? dateFmt.format(ms) : "");
 
 // ---------- data ----------
 
@@ -146,12 +126,6 @@ function select(i: number): void {
 }
 
 // ---------- detail ----------
-
-function resumeCommand(c: Conversation): string | null {
-  if (c.source === "claude-code") return `claude --resume ${c.nativeId}`;
-  if (c.source === "codex") return `codex resume ${c.nativeId}`;
-  return null;
-}
 
 function renderDetail(r: SearchResult | null): void {
   detailEl.replaceChildren();
@@ -372,4 +346,17 @@ document.addEventListener("keydown", (e) => {
 renderSources();
 void reload().then(() => {
   if (SOURCES.every((s) => counts[s] === 0)) panel.hidden = false;
+  // The popup links here as #id=<conversation id>&q=<query> to read one conversation in full.
+  const params = new URLSearchParams(location.hash.slice(1));
+  const id = params.get("id");
+  if (!id) return;
+  q.value = params.get("q") ?? "";
+  runSearch();
+  let i = results.findIndex((r) => r.conversation.id === id);
+  if (i < 0) {
+    q.value = "";
+    runSearch();
+    i = results.findIndex((r) => r.conversation.id === id);
+  }
+  if (i >= 0) select(i);
 });

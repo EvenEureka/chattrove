@@ -15,7 +15,7 @@ await build({
   outdir: `${out}/content`,
   format: "iife",
 });
-await build({ ...common, entryPoints: ["src/extension/ui/search.ts"], outfile: `${out}/ui/search.js`, format: "iife" });
+await build({ ...common, entryPoints: ["src/extension/ui/search.ts", "src/extension/ui/popup.ts"], outdir: `${out}/ui`, format: "iife" });
 await build({
   bundle: true,
   platform: "node",
@@ -29,6 +29,5 @@ await build({
 const manifest = JSON.parse(await readFile("src/extension/manifest.json", "utf8"));
 manifest.version = pkg.version;
 await writeFile(`${out}/manifest.json`, JSON.stringify(manifest, null, 2) + "\n");
-await cp("src/extension/ui/search.html", `${out}/ui/search.html`);
-await cp("src/extension/ui/search.css", `${out}/ui/search.css`);
+for (const f of ["search.html", "search.css", "popup.html", "popup.css"]) await cp(`src/extension/ui/${f}`, `${out}/ui/${f}`);
 console.log(`Built ChatTrove ${pkg.version} → ${out}`);

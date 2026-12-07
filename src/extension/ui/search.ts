@@ -4,7 +4,8 @@ import { buildIndex, highlightRanges, parseQuery, search, type SearchIndex, type
 import { type Conversation, type Source, SOURCE_LABEL, SOURCES, zeroCounts } from "../../core/types.ts";
 import { allConversations, clearAll, putConversations } from "../db.ts";
 import { type LocalLink, type LocalStatus, type Msg, type QueryReply, type SemanticStatus, SITE } from "../messages.ts";
-import { appendMarked, el, fmtDate, fmtShort, onSyncedOrigin, resumeCommand, tile } from "./common.ts";
+import { heatmap, overview } from "../../core/stats.ts";
+import { ACCENTS, appendMarked, applyLook, el, fmtDate, fmtShort, getLook, MODES, onSyncedOrigin, resumeCommand, setLook, tile } from "./common.ts";
 import { type Key, locale, t } from "./i18n.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -23,11 +24,15 @@ let counts: Record<Source, number> = zeroCounts();
 let enabled = new Set<Source>(SOURCES);
 let results: SearchResult[] = [];
 let selected = -1;
+let library: Conversation[] = [];
+
+applyLook();
 
 // ---------- data ----------
 
 async function reload(): Promise<void> {
   const all = await allConversations();
+  library = all;
   counts = zeroCounts();
   for (const c of all) counts[c.source]++;
   index = buildIndex(all);
@@ -70,9 +75,13 @@ function renderChips(): void {
   }
 }
 
+let firstPaint = true;
+
 function renderResults(): void {
   resultsEl.replaceChildren();
+  resultsEl.classList.toggle("fresh", firstPaint);
   const total = SOURCES.reduce((n, s) => n + counts[s], 0);
+  if (total > 0) firstPaint = false;
   if (total === 0) {
     const box = el("div", "empty");
     box.append(el("h2", undefined, t("welcomeTitle")));
@@ -90,6 +99,7 @@ function renderResults(): void {
     const c = r.conversation;
     const li = el("li");
     li.dataset.source = c.source;
+    li.style.setProperty("--i", String(i));
     li.setAttribute("aria-selected", String(i === selected));
     const body = el("div", "r-body");
     const head = el("div", "r-head");
@@ -130,12 +140,18 @@ function select(i: number): void {
 
 // ---------- detail ----------
 
+let overviewOf: Conversation[] | null = null;
+
 function renderDetail(r: SearchResult | null): void {
-  detailEl.replaceChildren();
   if (!r) {
-    if (results.length) detailEl.append(el("div", "empty", t("pick")));
+    // Typing must not redraw the overview: it only changes when the library does.
+    if (overviewOf === library && detailEl.querySelector(".overview")) return;
+    detailEl.replaceChildren();
+    overviewOf = library;
+    if (library.length) renderOverview();
     return;
   }
+  detailEl.replaceChildren();
   const c = r.conversation;
   const terms = parseQuery(q.value);
   detailEl.dataset.source = c.source;
@@ -229,6 +245,130 @@ function renderDetail(r: SearchResult | null): void {
     detailEl.scrollTop = 0;
   }
 }
+
+// ---------- overview ----------
+
+/** Counts up to `n` over a third of a second. */
+function countUp(target: HTMLElement, n: number): void {
+  const fmt = new Intl.NumberFormat(locale);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || n < 10) {
+    target.textContent = fmt.format(n);
+    return;
+  }
+  const t0 = performance.now();
+  const step = (now: number) => {
+    const k = Math.min(1, (now - t0) / 500);
+    target.textContent = fmt.format(Math.round(n * (1 - (1 - k) ** 3)));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/** What the library holds, shown while no conversation is open. */
+function renderOverview(): void {
+  const o = overview(library);
+  const box = el("div", "overview");
+  box.append(el("h2", undefined, t("ovTitle")), el("p", "sub", t("ovSub")));
+
+  const stats = el("div", "stats");
+  for (const [n, label] of [[o.conversations, t("ovConversations")], [o.messages, t("ovMessages")], [o.activeDays, t("ovDays")]] as [number, string][]) {
+    const card = el("div", "stat");
+    const b = el("b");
+    countUp(b, n);
+    card.append(b, el("span", undefined, label));
+    stats.append(card);
+  }
+  box.append(stats);
+
+  box.append(el("h3", undefined, t("ovShare")));
+  const share = el("div", "sharebar");
+  const legend = el("div", "legend");
+  for (const s of SOURCES) {
+    if (!o.bySource[s]) continue;
+    const part = el("i");
+    part.dataset.source = s;
+    part.style.flex = String(o.bySource[s]);
+    part.title = `${SOURCE_LABEL[s]}: ${o.bySource[s]}`;
+    share.append(part);
+    const item = el("span");
+    item.dataset.source = s;
+    item.append(el("span", "dot"), SOURCE_LABEL[s], el("b", undefined, String(o.bySource[s])));
+    legend.append(item);
+  }
+  box.append(share, legend);
+
+  box.append(el("h3", undefined, t("ovHeat")));
+  const heat = el("div", "heat");
+  for (const week of heatmap(o.days, Date.now())) {
+    const col = el("div", "col");
+    for (const d of week) {
+      const cell = el("i", d.future ? "future" : undefined);
+      cell.dataset.l = String(d.level);
+      cell.title = t("ovDayTip", { day: d.day, n: d.count });
+      col.append(cell);
+    }
+    heat.append(col);
+  }
+  box.append(heat);
+  if (o.busiest) box.append(el("div", "heat-note", t("ovBusiest", { day: o.busiest.day, n: o.busiest.count })));
+
+  if (o.topics.length) {
+    box.append(el("h3", undefined, t("ovTopics")));
+    const topics = el("div", "topics");
+    for (const { term, count } of o.topics) {
+      const b = el("button", undefined, term);
+      b.type = "button";
+      b.append(el("span", "n", String(count)));
+      b.onclick = () => {
+        q.value = term;
+        runSearch();
+        q.focus();
+      };
+      topics.append(b);
+    }
+    box.append(topics);
+  }
+  detailEl.append(box);
+  detailEl.scrollTop = 0;
+}
+
+// ---------- appearance ----------
+
+async function renderLook(): Promise<void> {
+  const look = await getLook();
+  const modes = $("lookMode");
+  modes.replaceChildren();
+  for (const m of MODES) {
+    const b = el("button", undefined, t(`mode_${m}` as Key));
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(look.mode === m));
+    b.onclick = async () => {
+      await setLook({ ...look, mode: m });
+      void renderLook();
+    };
+    modes.append(b);
+  }
+  const accents = $("lookAccent");
+  accents.replaceChildren();
+  const SW: Record<(typeof ACCENTS)[number], string> = { ember: "#c2572b", ocean: "#2563c9", forest: "#2f7d4f", violet: "#7a4fd0", graphite: "#45494f" };
+  for (const a of ACCENTS) {
+    const b = el("button", "swatch");
+    b.type = "button";
+    b.title = a;
+    b.dataset.accent = a;
+    b.style.setProperty("--sw", SW[a]);
+    b.setAttribute("aria-pressed", String(look.accent === a));
+    b.onclick = async () => {
+      await setLook({ ...look, accent: a });
+      void renderLook();
+    };
+    accents.append(b);
+  }
+}
+$("lookTitle").textContent = t("lookTitle");
+$("lookModeLabel").textContent = t("lookMode");
+$("lookAccentLabel").textContent = t("lookAccent");
+void renderLook();
 
 // ---------- sources panel ----------
 

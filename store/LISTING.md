@@ -40,6 +40,7 @@ Search the user's own AI conversation history across assistants and return to th
 - storage, unlimitedStorage: the conversation library is kept locally and can reach hundreds of megabytes.
 - scripting: inject the sync script into chat tabs that were open before installation, so the user does not have to reload them.
 - offscreen: one hidden document keeps the search index and the optional embedding model in memory.
+- activeTab: on the keyboard shortcut, add the search panel (an extension page in a frame) over the current tab. Nothing is read from the page. Chosen instead of broad host access.
 - alarms: poll the user's own local `chattrove serve` every five minutes.
 - Host access chatgpt.com, claude.ai, gemini.google.com, chat.deepseek.com, www.kimi.com, www.kimi.ai: read the signed-in user's own conversations and scroll to a search hit.
 - Host access 127.0.0.1, localhost: fetch local coding sessions from the companion command-line tool; used only after the user enters its address and token.

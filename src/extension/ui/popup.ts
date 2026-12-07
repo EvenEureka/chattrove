@@ -1,8 +1,10 @@
 import { HANDOFF_TARGETS, handoffPrompt } from "../../core/handoff.ts";
-import { type Source, SOURCE_LABEL, SOURCES, zeroCounts } from "../../core/types.ts";
+import { highlightRanges, parseQuery } from "../../core/search.ts";
+import { type Conversation, type Source, SOURCE_LABEL, SOURCES, zeroCounts } from "../../core/types.ts";
 import { getConversations } from "../db.ts";
 import { type Hit, type Msg, type QueryReply, type SemanticStatus, SITE, WEB_SOURCES } from "../messages.ts";
-import { appendMarked, el, fmtShort, keyHint, onSyncedOrigin, resumeCommand, tile } from "./common.ts";
+import { OVERLAY_FRESH_MS, OVERLAY_KEY } from "../overlay.ts";
+import { appendMarked, applyLook, el, fmtShort, keyHint, onSyncedOrigin, resumeCommand, tile } from "./common.ts";
 import { locale, t } from "./i18n.ts";
 
 /**
@@ -18,6 +20,27 @@ const q = $<HTMLInputElement>("q");
 const resultsEl = $("results");
 const chips = $("chips");
 const statusEl = $("status");
+const previewEl = $("preview");
+const cols = document.querySelector<HTMLElement>(".cols")!;
+
+applyLook();
+
+// ---------- toolbar popup, or a layer over the page ----------
+
+const framed = window.top !== window;
+const nonce = new URLSearchParams(location.hash.slice(1)).get("overlay");
+if (framed) document.documentElement.classList.add("overlay", "pending");
+
+/** Inside a frame this page only comes alive when the extension itself put it there a moment ago. */
+async function admitted(): Promise<boolean> {
+  if (!framed) return true;
+  const note = (await chrome.storage.session.get(OVERLAY_KEY))[OVERLAY_KEY] as { nonce: string; at: number } | undefined;
+  return !!nonce && note?.nonce === nonce && Date.now() - note.at < OVERLAY_FRESH_MS;
+}
+function closeSelf(): void {
+  if (framed) window.parent.postMessage({ chattrove: "close" }, "*");
+  else window.close();
+}
 
 let counts: Record<Source, number> = zeroCounts();
 let enabled = new Set<Source>(SOURCES);
@@ -43,6 +66,7 @@ async function run(): Promise<void> {
   loaded = true;
   renderChips();
   render();
+  showPreview();
   showStatus();
 
   // Second pass, by meaning: conversations about the same thing that do not contain the words typed.
@@ -74,29 +98,73 @@ function renderChips(): void {
   }
 }
 
+let firstPaint = true;
+
+type SyncState = { state: string; done: number; total: number; at: number; saved?: number; error?: string };
+const syncStates = async (): Promise<Partial<Record<Source, SyncState>>> => {
+  const web = WEB_SOURCES();
+  const stored = await chrome.storage.local.get(web.map((s) => `sync:${s}`));
+  const out: Partial<Record<Source, SyncState>> = {};
+  for (const s of web) if (stored[`sync:${s}`]) out[s] = stored[`sync:${s}`] as SyncState;
+  return out;
+};
+// A "running" record older than two minutes belongs to a tab that was closed mid-sync.
+const isRunning = (st?: SyncState) => st?.state === "running" && Date.now() - st.at < 120_000;
+
+/** First run: one row per site, saying whether it has been opened, how far its sync is, or what went wrong. */
+async function renderOnboarding(): Promise<void> {
+  const states = await syncStates();
+  const box = el("div", "empty");
+  box.append(el("h2", undefined, t("popupEmptyTitle")));
+  const list = el("div", "onboard");
+  for (const s of WEB_SOURCES()) {
+    const st = states[s];
+    const row = el("div", "site");
+    row.dataset.source = s;
+    const mid = el("div");
+    const state = el("div", "state");
+    if (isRunning(st)) {
+      state.textContent = t("onboardSyncing", { done: st!.done, total: st!.total || "…" });
+      const bar = el("div", "bar");
+      const fill = el("i");
+      fill.style.width = `${st!.total ? Math.round((100 * st!.done) / st!.total) : 4}%`;
+      bar.append(fill);
+      mid.append(state, bar);
+    } else {
+      if (st?.state === "done") {
+        state.textContent = t("onboardDone", { n: counts[s] });
+        state.classList.add("ok");
+      } else if (st?.state === "error") {
+        state.textContent = t("onboardFailed", { error: st.error ?? "?" });
+        state.classList.add("bad");
+      } else state.textContent = t("onboardIdle");
+      mid.append(state);
+    }
+    const a = el("a", undefined, t("onboardOpen"));
+    a.href = SITE[s]!.home;
+    a.target = "_blank";
+    row.append(tile(s), el("span", "name", SOURCE_LABEL[s]), mid, a);
+    list.append(row);
+  }
+  box.append(list, el("p", undefined, t("popupEmptyHelp")));
+  resultsEl.replaceChildren(box);
+}
+
 function render(): void {
   resultsEl.replaceChildren();
   if (!loaded) return;
   const total = SOURCES.reduce((n, s) => n + counts[s], 0);
+  cols.classList.toggle("single", total === 0 || hits.length === 0);
   if (total === 0) {
-    const box = el("div", "empty");
-    box.append(el("h2", undefined, t("popupEmptyTitle")));
-    for (const s of WEB_SOURCES()) {
-      const p = el("p");
-      const a = el("a", undefined, SITE[s]!.home.replace(/^https:\/\//, "").replace(/\/.*$/, ""));
-      a.href = SITE[s]!.home;
-      a.target = "_blank";
-      p.append(SOURCE_LABEL[s] + " · ", a);
-      box.append(p);
-    }
-    box.append(el("p", undefined, t("popupEmptyHelp")));
-    resultsEl.append(box);
+    void renderOnboarding();
     return;
   }
   if (hits.length === 0) {
     resultsEl.append(el("div", "empty", t("noResults")));
     return;
   }
+  resultsEl.classList.toggle("fresh", firstPaint);
+  firstPaint = false;
   let dividerShown = false;
   if (!hits[0].semantic) resultsEl.append(el("div", "section", q.value.trim() ? t("resultsN", { n: hits.filter((h) => !h.semantic).length }) : t("recent")));
   hits.forEach((h, i) => {
@@ -107,6 +175,7 @@ function render(): void {
     const li = el("li");
     li.dataset.source = h.source;
     li.dataset.i = String(i);
+    li.style.setProperty("--i", String(i));
     li.setAttribute("aria-selected", String(i === selected));
     const body = el("div", "r-body");
     const head = el("div", "r-head");
@@ -153,6 +222,72 @@ function move(delta: number): void {
     li.setAttribute("aria-selected", String(on));
     if (on) li.scrollIntoView({ block: "nearest" });
   }
+  showPreview();
+}
+
+// ---------- preview of the selected conversation ----------
+
+const PREVIEW_CHARS = 900;
+let previewSeq = 0;
+let previewTimer: ReturnType<typeof setTimeout> | undefined;
+
+function showPreview(): void {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => void renderPreview(), 40);
+}
+
+/** A long message is cut around its first highlighted word. */
+function excerpt(text: string, terms: string[]): string {
+  if (text.length <= PREVIEW_CHARS) return text;
+  const first = terms.length ? highlightRanges(text.toLowerCase(), terms)[0]?.[0] ?? 0 : 0;
+  const from = Math.max(0, Math.min(first - 200, text.length - PREVIEW_CHARS));
+  return (from > 0 ? "…" : "") + text.slice(from, from + PREVIEW_CHARS) + (from + PREVIEW_CHARS < text.length ? "…" : "");
+}
+
+async function renderPreview(): Promise<void> {
+  const mine = ++previewSeq;
+  const h = hits[selected];
+  if (!h) {
+    previewEl.replaceChildren();
+    return;
+  }
+  const [c] = (await getConversations([h.id])) as (Conversation | undefined)[];
+  if (mine !== previewSeq) return;
+  const head = el("div", "p-head");
+  const names = el("div");
+  names.style.minWidth = "0";
+  names.append(el("div", "p-title", h.title || "(untitled)"), el("div", "p-meta", [SOURCE_LABEL[h.source], h.project?.replace(/^.*[\\/]/, ""), fmtShort(h.updatedAt), c ? t("messagesN", { n: c.messages.length }) : ""].filter(Boolean).join(" · ")));
+  head.append(tile(h.source), names);
+  const body = el("div", "p-body");
+  body.dataset.source = h.source;
+  if (!c || c.messages.length === 0) body.append(el("div", "p-empty", t("handoffEmpty")));
+  else {
+    const terms = h.semantic ? [] : parseQuery(q.value);
+    const hit = h.snippet?.messageIndex ?? -1;
+    // The matching message with what led to it and what came next; without a match, the start of the conversation.
+    const from = hit >= 0 ? Math.max(0, hit - 2) : 0;
+    const to = Math.min(c.messages.length, hit >= 0 ? hit + 3 : 5);
+    if (from > 0) body.append(el("div", "gap", t("earlierN", { n: from })));
+    let target: HTMLElement | null = null;
+    for (let i = from; i < to; i++) {
+      const m = c.messages[i];
+      const box = el("div", `msg ${m.role}`);
+      const text = excerpt(m.text, terms);
+      const mb = el("div", "body");
+      appendMarked(mb, text, terms.length ? highlightRanges(text.toLowerCase(), terms) : []);
+      box.append(mb);
+      if (i === hit) {
+        box.classList.add("hit");
+        target = box;
+      }
+      body.append(box);
+    }
+    if (to < c.messages.length) body.append(el("div", "gap", t("laterN", { n: c.messages.length - to })));
+    previewEl.replaceChildren(head, body);
+    if (target) body.scrollTop = Math.max(0, target.offsetTop - body.offsetTop - 60);
+    return;
+  }
+  previewEl.replaceChildren(head, body);
 }
 
 /** Focuses the tab that already shows this URL, or opens a new one. */
@@ -166,7 +301,7 @@ async function goTo(source: Source, url: string): Promise<void> {
   } else {
     await chrome.tabs.create({ url });
   }
-  window.close();
+  closeSelf();
 }
 
 async function open(i: number, inLibrary: boolean): Promise<void> {
@@ -176,7 +311,7 @@ async function open(i: number, inLibrary: boolean): Promise<void> {
   if (inLibrary || (!h.url && !cmd)) {
     const hash = new URLSearchParams({ id: h.id, q: h.semantic ? "" : q.value }).toString();
     await chrome.tabs.create({ url: chrome.runtime.getURL("ui/search.html") + "#" + hash });
-    window.close();
+    closeSelf();
     return;
   }
   if (cmd) {
@@ -203,22 +338,32 @@ async function continueIn(i: number, target: Source): Promise<void> {
   await navigator.clipboard.writeText(text).catch(() => {});
   await chrome.storage.local.set({ handoff: { target, text, at: Date.now() } });
   await chrome.tabs.create({ url: await onSyncedOrigin(target, to.url) });
-  window.close();
+  closeSelf();
 }
 
 // ---------- status line ----------
 
+const syncbar = $("syncbar");
+
 async function showStatus(): Promise<void> {
-  const web = WEB_SOURCES();
-  const stored = await chrome.storage.local.get(web.map((s) => `sync:${s}`));
+  const states = await syncStates();
   const running: string[] = [];
   const failed: string[] = [];
-  for (const s of web) {
-    const st = stored[`sync:${s}`] as { state: string; done: number; total: number; at: number } | undefined;
-    // A "running" record older than two minutes belongs to a tab that was closed mid-sync.
-    if (st?.state === "running" && Date.now() - st.at < 120_000) running.push(`${SOURCE_LABEL[s]} ${st.done}/${st.total || "…"}`);
+  let done = 0;
+  let total = 0;
+  for (const s of WEB_SOURCES()) {
+    const st = states[s];
+    if (isRunning(st)) {
+      running.push(`${SOURCE_LABEL[s]} ${st!.done}/${st!.total || "…"}`);
+      done += st!.done;
+      total += st!.total;
+    }
     if (st?.state === "error") failed.push(SOURCE_LABEL[s]);
   }
+  // A thin line under the search box while history is coming in.
+  syncbar.hidden = running.length === 0;
+  (syncbar.firstElementChild as HTMLElement).style.width = `${total ? Math.max(4, Math.round((100 * done) / total)) : 4}%`;
+  if (SOURCES.every((s) => counts[s] === 0) && loaded) void renderOnboarding();
   statusEl.classList.toggle("warn", failed.length > 0);
   if (failed.length) statusEl.textContent = t("popupSyncFailed", { what: failed.join(", ") });
   else if (running.length) statusEl.textContent = t("popupSyncing", { what: running.join(" · ") });
@@ -250,7 +395,10 @@ q.addEventListener("input", () => {
   typing = setTimeout(() => void run(), 60);
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "ArrowDown") {
+  if (e.key === "Escape" && framed) {
+    e.preventDefault();
+    closeSelf();
+  } else if (e.key === "ArrowDown") {
     e.preventDefault();
     move(1);
   } else if (e.key === "ArrowUp") {
@@ -265,4 +413,13 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-void ask({ type: "ensureEngine" }).then(() => run());
+void admitted().then((ok) => {
+  if (!ok) return;
+  document.documentElement.classList.remove("pending");
+  if (framed) {
+    $("esc").hidden = false;
+    window.parent.postMessage({ chattrove: "ready" }, "*");
+    q.focus();
+  }
+  void ask({ type: "ensureEngine" }).then(() => run());
+});

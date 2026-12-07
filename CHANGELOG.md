@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0 (2026-12-06)
+
+- The search panel opens over the page you are on (`Alt+Shift+F`), centred, with the page dimmed behind it. `Esc`, a click outside, or the shortcut again closes it. It uses `activeTab`: access to the tab in front at the moment of the key press, and no access to all websites. On pages the browser does not let extensions touch, the toolbar popup opens as before. A web page that frames the panel by itself gets a blank frame.
+- A preview beside the results: the matching message of the selected conversation with the messages around it, the words highlighted.
+- Each assistant has its own drawn glyph in place of two letters. They are ChatTrove's own shapes, not vendor logos.
+- Motion: results rise in when the panel opens, the overview bars grow, and the message you jump to gets a soft glow. All of it is off when the system asks for reduced motion.
+- First run: the empty panel lists each site with its state (not opened, syncing with a progress bar, how many conversations are in, or what failed). A thin line under the search box shows a sync in progress.
+- Library overview, shown while no conversation is open: totals, share per assistant, a 26-week activity map, and words that recur in titles (click one to search it).
+- Appearance: system, light or dark, and five colours (Library → Sources → Appearance).
+- Checked in a test Chromium (unit and end-to-end tests, including a page whose rules forbid frames). Not yet checked: the real keyboard shortcut in an installed Chrome, which the test cannot press.
+
 ## 0.9.0 (2026-12-06)
 
 A new look for the popup and the library page. What is stored and synced is unchanged.

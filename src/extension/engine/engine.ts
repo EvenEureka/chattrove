@@ -58,7 +58,7 @@ function byWords(q: string, sources: Source[], limit: number): Hit[] {
     const h = hitOf(c);
     h.matchedMessages = r.matchedMessages;
     if (r.snippet) {
-      h.snippet = { text: r.snippet.text, highlights: r.snippet.highlights };
+      h.snippet = { text: r.snippet.text, highlights: r.snippet.highlights, messageIndex: r.snippet.messageIndex };
       h.probes = probesFor(c.messages[r.snippet.messageIndex].text, terms);
     } else if (c.messages.length) {
       h.snippet = { text: c.messages[0].text.slice(0, 180), highlights: [] };
@@ -78,7 +78,7 @@ async function byMeaning(q: string, sources: Source[], exclude: string[], limit:
     h.semantic = true;
     const msg = c.messages[m.messageIndex];
     if (msg) {
-      h.snippet = { text: msg.text.slice(0, 180), highlights: [] };
+      h.snippet = { text: msg.text.slice(0, 180), highlights: [], messageIndex: m.messageIndex };
       h.probes = probesFor(msg.text, []);
     }
     return [h];

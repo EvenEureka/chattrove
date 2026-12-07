@@ -72,6 +72,19 @@ try {
   assert.equal(await page.locator("#results li[data-source]").count(), 5);
   assert.match(await page.textContent("#status"), /5/);
 
+  // With nothing open, the reading pane summarises the library: 5 conversations, 10 messages.
+  await page.waitForFunction(() => [...document.querySelectorAll("#detail .overview .stat b")].map((b) => b.textContent).join(",").startsWith("5,10,"));
+  assert.equal(await page.locator("#detail .overview .legend > span").count(), 5);
+  assert.equal(await page.locator("#detail .overview .heat .col").count(), 26);
+  // Appearance: a colour and a theme chosen here apply to this page at once.
+  await page.click('#lookAccent .swatch[data-accent="ocean"]');
+  await page.click("#lookMode button:nth-child(3)");
+  await page.waitForFunction(() => document.documentElement.dataset.accent === "ocean" && document.documentElement.dataset.mode === "dark");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()), "#7fa8f5");
+  await page.click('#lookAccent .swatch[data-accent="ember"]');
+  await page.click("#lookMode button:nth-child(1)");
+  await page.waitForFunction(() => document.documentElement.dataset.accent === "ember" && document.documentElement.dataset.mode === "system");
+
   // One word said inside a coding session finds it among five assistants.
   await page.fill("#q", "aklog");
   await page.waitForFunction(() => document.querySelectorAll("#results li[data-source]").length === 1);
@@ -105,7 +118,7 @@ try {
   const newPopup = async () => {
     const p = await context.newPage();
     p.on("pageerror", (e) => errors.push(String(e)));
-    await p.setViewportSize({ width: 640, height: 540 });
+    await p.setViewportSize({ width: 780, height: 560 });
     return p;
   };
   let popup = await newPopup();
@@ -161,6 +174,8 @@ try {
       const c = remote.find((r) => r.id === m[1]);
       return json({ ...c, update_time: c.update_time - 50 });
     }
+    if (url.pathname === "/strict")
+      return route.fulfill({ contentType: "text/html", headers: { "content-security-policy": "default-src 'none'; frame-src 'none'" }, body: "<!doctype html><title>strict</title><p>strict</p>" });
     const chat = remote.find((r) => url.pathname === `/c/${r.id}`);
     const body = chat
       ? `<main><div><p>${chat.mapping.a.message.content.parts[0]}</p></div><div><p>${chat.mapping.b.message.content.parts[0]}</p></div></main>`
@@ -198,6 +213,50 @@ try {
   await popup.fill("#q", "aquarium");
   await popup.waitForFunction(() => document.querySelectorAll("#results li[data-source]").length === 1);
   assert.equal(await popup.textContent("#results li .r-title"), "Synced chat 0");
+  // The selected result is previewed beside the list, with the matching message marked.
+  await popup.waitForFunction(() => document.querySelector("#preview .p-title")?.textContent === "Synced chat 0" && document.querySelectorAll("#preview .msg").length === 2);
+
+  // ---------- the search panel as a layer over the page ----------
+  const openOver = (p) =>
+    worker.evaluate(async (u) => {
+      const [tab] = await chrome.tabs.query({ url: u });
+      return globalThis.chattroveOpenSearch(tab);
+    }, p.url());
+  const panelOf = (p) => p.frames().find((f) => f.url().includes("/ui/popup.html"));
+  assert.equal(await openOver(site), "ok");
+  await site.waitForSelector("#chattrove-overlay", { state: "attached" });
+  let panel = panelOf(site);
+  await panel.fill("#q", "aquarium");
+  await panel.waitForFunction(() => document.querySelector("#results li .r-title")?.textContent === "Synced chat 0");
+  await panel.waitForSelector("#preview .msg");
+  if (process.env.SHOT) await site.screenshot({ path: process.env.SHOT.replace(/\.png$/, "-overlay.png") });
+  // Escape closes it; the shortcut pressed again while it is open closes it too.
+  await panel.press("#q", "Escape");
+  await site.waitForSelector("#chattrove-overlay", { state: "detached" });
+  assert.equal(await openOver(site), "ok");
+  assert.equal(await openOver(site), "closed");
+  await site.waitForSelector("#chattrove-overlay", { state: "detached" });
+  // A page that frames the panel by itself gets nothing: it stays blank without the extension's note.
+  await site.evaluate((u) => {
+    const f = document.createElement("iframe");
+    f.id = "sneaky";
+    f.src = u;
+    document.body.append(f);
+  }, `chrome-extension://${id}/ui/popup.html#overlay=guess`);
+  await site.waitForFunction(() => document.querySelector("#sneaky")?.contentWindow?.length !== undefined);
+  await site.waitForTimeout(1500);
+  const sneaky = site.frames().find((f) => f.url().includes("overlay=guess"));
+  assert.ok(sneaky, "the framed page did not load");
+  assert.equal(await sneaky.evaluate(() => getComputedStyle(document.body).visibility), "hidden");
+  assert.equal(await sneaky.locator("#results li").count(), 0);
+  await site.evaluate(() => document.querySelector("#sneaky").remove());
+  // A page whose own rules forbid frames: the panel still opens there, or the toolbar popup takes over.
+  const strict = await context.newPage();
+  await strict.goto("https://chatgpt.com/strict");
+  const how = await openOver(strict);
+  console.log(`overlay on a page with frame-src 'none': ${how}`);
+  assert.ok(how === "ok" || how === "popup", how);
+  await strict.close();
 
   // A sync that fails is not silent: the toolbar icon gets a mark and the popup says which site.
   const syncState = () => worker.evaluate(async () => (await chrome.storage.local.get("sync:chatgpt"))["sync:chatgpt"]?.state);

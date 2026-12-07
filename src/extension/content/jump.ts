@@ -19,9 +19,15 @@ const FRESH_MS = 60_000;
 const GIVE_UP_MS = 25_000;
 
 const STYLE = `
-.chattrove-hit { outline: 2px solid #e58a5c !important; outline-offset: 4px; border-radius: 6px;
-  background-color: rgba(255, 224, 138, 0.35) !important; transition: background-color 1.2s ease, outline-color 1.2s ease; }
-.chattrove-hit.chattrove-fade { background-color: transparent !important; outline-color: transparent !important; }`;
+@keyframes chattrove-glow {
+  0% { box-shadow: 0 0 0 0 rgba(229, 138, 92, 0.55), 0 0 0 0 rgba(255, 224, 138, 0.5); }
+  100% { box-shadow: 0 0 0 14px rgba(229, 138, 92, 0), 0 0 0 28px rgba(255, 224, 138, 0); }
+}
+.chattrove-hit { outline: 2px solid #e58a5c !important; outline-offset: 4px; border-radius: 8px;
+  background-color: rgba(255, 224, 138, 0.32) !important; animation: chattrove-glow 1.1s ease-out 2;
+  transition: background-color 1.2s ease, outline-color 1.2s ease; }
+.chattrove-hit.chattrove-fade { background-color: transparent !important; outline-color: transparent !important; }
+@media (prefers-reduced-motion: reduce) { .chattrove-hit { animation: none; } }`;
 
 /** Climbs from an inline fragment (a bold word, a code span) to the paragraph or block that holds it. */
 function block(el: HTMLElement): HTMLElement {

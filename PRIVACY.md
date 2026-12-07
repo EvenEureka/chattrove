@@ -43,6 +43,7 @@ Library page → Sources → **Delete all local data**, or remove the extension.
 | `storage`, `unlimitedStorage` | Keep the conversation library on your computer. |
 | `scripting` | Start syncing in chat tabs that were already open when the extension was installed. |
 | `offscreen` | Keep the search index (and the optional model) in memory so the popup opens fast. |
+| `activeTab` | Show the search panel over the page in front when you press the shortcut. This gives access to that one tab at that moment; ChatTrove adds its panel and reads nothing from the page. It is not access to all websites. |
 | `alarms` | Ask `chattrove serve` for new sessions every few minutes. |
 | Site access to the chat sites | Read your history there and scroll to the message you searched for. |
 | Site access to 127.0.0.1 / localhost | Talk to `chattrove serve` on your own machine. |

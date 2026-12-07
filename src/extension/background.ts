@@ -1,3 +1,4 @@
+import { openSearch } from "./overlay.ts";
 import { bundleHeader } from "../core/importer.ts";
 import { getConversations, knownFor, putConversations, setProjects } from "./db.ts";
 import { importText } from "../core/importer.ts";
@@ -25,6 +26,12 @@ chrome.runtime.onInstalled.addListener((details) => {
   void ensureEngine();
   if (details.reason === "install") void chrome.tabs.create({ url: chrome.runtime.getURL(PAGE) });
 });
+
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === "open-search") void openSearch(tab);
+});
+// For the end-to-end test, which cannot press a browser-level shortcut.
+Object.assign(globalThis, { chattroveOpenSearch: openSearch });
 
 chrome.runtime.onMessage.addListener((msg: Msg, _sender, sendResponse) => {
   if (msg.type === "upsert") {

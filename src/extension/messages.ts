@@ -54,7 +54,7 @@ export interface Hit {
   url?: string;
   project?: string;
   /** Text shown under the title, with `[start, end)` ranges to highlight. */
-  snippet?: { text: string; highlights: [number, number][] };
+  snippet?: { text: string; highlights: [number, number][]; messageIndex?: number };
   /** Probe strings for scrolling the original page to the matching message. */
   probes?: string[];
   matchedMessages: number;

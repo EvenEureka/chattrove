@@ -50,7 +50,7 @@ So you open ChatGPT and scroll. Then Claude. Then Gemini, DeepSeek, Kimi. Each h
 <td width="50%" valign="top">
 
 ### 🔎 One box, every AI
-`Alt+Shift+F`, type a few words, `Enter`. Results from seven assistants come back together, colour-coded by where they happened.
+`Alt+Shift+F` opens a search panel over whatever page you are on. Type a few words: results from seven assistants come back together, and the matching part of the selected conversation shows beside the list before you open anything.
 
 ### 🎯 Lands on the sentence
 The original conversation opens scrolled to the message that matched, highlighted. It works on pages that only render what is on screen, by walking the conversation until the message appears.
@@ -92,6 +92,12 @@ No account, no server, no analytics. The library lives in your browser profile a
 <tr>
 <td colspan="2" align="center"><sub><b>The Library page.</b> Read a whole conversation without leaving the search.</sub></td>
 </tr>
+<tr>
+<td colspan="2"><img src="docs/assets/overview.png" alt="The Library overview: totals, share per assistant, a 26-week activity map and recurring title words"></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><sub><b>Your overview.</b> Totals, share per assistant, 26 weeks of activity, recurring title words. Computed in your browser.</sub></td>
+</tr>
 </table>
 
 ## 🧩 Supported assistants
@@ -121,13 +127,16 @@ That is all. Keep your AI tabs open once and the history syncs by itself: a few 
 
 | Key | What happens |
 |---|---|
-| `Alt+Shift+F` | Open the search box from any page |
+| `Alt+Shift+F` | Open the search panel over the current page (on pages the browser protects, the toolbar popup opens instead) |
+| `Esc` | Close it |
 | `Enter` | Go to the original conversation, at the matching message. For a coding session, copy its resume command |
 | `Ctrl/⌘ + Enter` | Read the conversation in the Library page |
 | `Alt + 1…5` | Continue it in ChatGPT / Claude / Gemini / DeepSeek / Kimi |
 | `↑` `↓` | Move through results |
 
-Search tips: every word must appear; put a phrase in `"quotes"`; Chinese needs no word segmentation; a ChatGPT project's name finds its conversations; the coloured dots switch assistants on and off.
+Search tips: every word must appear; put a phrase in `"quotes"`; Chinese needs no word segmentation; a ChatGPT project's name finds its conversations; the coloured labels under the search box switch assistants on and off.
+
+The Library page shows an overview while no conversation is open: how many conversations and messages you have, where they happened, a 26-week activity map and the words that recur in your titles. Library → Sources → Appearance sets light or dark and one of five colours.
 
 **Search by meaning** is off until you ask for it: Library → Sources → turn it on. A 118 MB model downloads once, then everything runs locally.
 

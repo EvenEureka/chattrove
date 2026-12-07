@@ -6,6 +6,8 @@
  * removed, lower-cased) so that the two forms compare equal, and the page is
  * searched by text rather than by site-specific selectors, which change often.
  */
+import { fold } from "./search.ts";
+
 const DROP = /[\s*_`#>|~\\[\]()-]/g;
 
 export function squeeze(s: string): string {
@@ -23,7 +25,7 @@ export function squeeze(s: string): string {
  * With no query, the start of the message.
  */
 export function probesFor(messageText: string, terms: string[]): string[] {
-  const lower = messageText.toLowerCase();
+  const lower = fold(messageText);
   let at = -1;
   let hit = "";
   for (const term of terms) {
@@ -63,7 +65,8 @@ export function probesFor(messageText: string, terms: string[]): string[] {
   lines.sort((x, y) => Math.abs(x.start - at) - Math.abs(y.start - at));
   for (const l of lines.slice(0, 4)) add(l.text.slice(0, 40), 8);
 
-  add(hit);
+  // As the page shows it: the accents of the original, not the folded form that was typed.
+  add(messageText.slice(at, at + hit.length));
   return out;
 }
 

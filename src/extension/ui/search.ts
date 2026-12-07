@@ -1,10 +1,13 @@
 import { HANDOFF_TARGETS, handoffPrompt } from "../../core/handoff.ts";
 import { importText } from "../../core/importer.ts";
-import { buildIndex, highlightRanges, parseQuery, search, type SearchIndex, type SearchResult } from "../../core/search.ts";
+import { buildIndex, fold, highlightRanges, parseQuery, search, type SearchIndex, type SearchResult } from "../../core/search.ts";
 import { type Conversation, type Source, SOURCE_LABEL, SOURCES, zeroCounts } from "../../core/types.ts";
 import { allConversations, clearAll, putConversations } from "../db.ts";
 import { type LocalLink, type LocalStatus, type Msg, type QueryReply, type SemanticStatus, SITE } from "../messages.ts";
+import { markdownFiles, safeName, toMarkdown } from "../../core/markdown.ts";
 import { heatmap, overview } from "../../core/stats.ts";
+import { zipStore } from "../../core/zip.ts";
+import { renderMarkdown } from "./md.ts";
 import { ACCENTS, appendMarked, applyLook, el, fmtDate, fmtShort, getLook, MODES, onSyncedOrigin, resumeCommand, setLook, tile } from "./common.ts";
 import { type Key, locale, t } from "./i18n.ts";
 
@@ -125,8 +128,8 @@ function renderResults(): void {
 
 /** Snippet text is shown with whitespace runs collapsed; shift highlight ranges to match. */
 function collapseRanges(text: string, ranges: [number, number][]): [number, number][] {
-  const lower = text.replace(/\s+/g, " ").toLowerCase();
-  const terms = ranges.map(([a, b]) => text.slice(a, b).replace(/\s+/g, " ").toLowerCase()).filter(Boolean);
+  const lower = fold(text.replace(/\s+/g, " "));
+  const terms = ranges.map(([a, b]) => fold(text.slice(a, b).replace(/\s+/g, " "))).filter(Boolean);
   return highlightRanges(lower, [...new Set(terms)]);
 }
 
@@ -187,6 +190,12 @@ function renderDetail(r: SearchResult | null): void {
     meta.append(wrap);
   }
   if (c.messages.length) {
+    const save = el("button", undefined, t("exportMd"));
+    save.type = "button";
+    save.onclick = () => download(`${safeName(c.title)}.md`, toMarkdown(c, t("you")), "text/markdown");
+    meta.append(save);
+  }
+  if (c.messages.length) {
     const wrap = el("span", "handoff");
     wrap.append(t("continueIn"));
     for (const target of HANDOFF_TARGETS) {
@@ -216,7 +225,11 @@ function renderDetail(r: SearchResult | null): void {
     const body = el("div", "body");
     const fill = (text: string) => {
       body.replaceChildren();
-      appendMarked(body, text, terms.length ? highlightRanges(text.toLowerCase(), terms) : []);
+      // What you typed is shown as typed; an answer is shown formatted.
+      if (m.role === "assistant") {
+        body.classList.add("md");
+        renderMarkdown(body, text, terms);
+      } else appendMarked(body, text, terms.length ? highlightRanges(fold(text), terms) : []);
     };
     const isHit = r.snippet?.messageIndex === i;
     if (m.text.length > LONG_MESSAGE && !isHit) {
@@ -244,6 +257,27 @@ function renderDetail(r: SearchResult | null): void {
   } else {
     detailEl.scrollTop = 0;
   }
+}
+
+// ---------- export ----------
+
+function download(name: string, data: string | Uint8Array, type: string): void {
+  const url = URL.createObjectURL(new Blob([data as BlobPart], { type }));
+  const a = el("a");
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Every conversation as a Markdown note, in one zip with a folder per assistant. */
+function exportAll(): void {
+  if (!library.length) return;
+  const files = markdownFiles(library, t("you"));
+  download(`chattrove-${new Date().toISOString().slice(0, 10)}.zip`, zipStore(files), "application/zip");
+  statusEl.textContent = t("exportedAll", { n: files.length });
 }
 
 // ---------- overview ----------
@@ -531,6 +565,8 @@ $("manageLabel").textContent = t("manage");
 $("sourcesTitle").textContent = t("settingsSources");
 $("importLabel").textContent = t("import");
 $("clear").textContent = t("clear");
+$("exportAll").textContent = t("exportAll");
+$("exportAll").onclick = exportAll;
 $("importHelp").textContent = t("importHelp");
 document.documentElement.lang = locale;
 

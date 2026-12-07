@@ -34,13 +34,33 @@ export interface SearchIndex {
 }
 
 /** Lower-cases every text once so each query is a plain substring scan. */
+const ACCENTED = /[\u00c0-\u024f\u1e00-\u1eff]/g;
+const SPECIAL: Record<string, string> = { "đ": "d", "ø": "o", "ł": "l", "ı": "i", "æ": "a", "œ": "o", "þ": "t", "ð": "d" };
+const folded = new Map<string, string>();
+function base(ch: string): string {
+  let out = folded.get(ch);
+  if (out === undefined) {
+    // Only a letter that maps to exactly one plain letter is replaced, so positions in the text stay the same.
+    out = SPECIAL[ch] ?? (ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "").length === 1 ? ch.normalize("NFD")[0] : ch);
+    folded.set(ch, out);
+  }
+  return out;
+}
+/**
+ * The form text is compared in: lower case, accents removed ("Café" and "cafe", "Việt" and "viet" match).
+ * The result has the same length as `s.toLowerCase()`, so a match position is a position in the original.
+ */
+export function fold(s: string): string {
+  return s.toLowerCase().replace(ACCENTED, base);
+}
+
 export function buildIndex(conversations: Conversation[]): SearchIndex {
   return {
     entries: conversations.map((c) => ({
       conversation: c,
       // The project name counts as part of the title, so typing it finds the project's conversations.
-      title: (c.project ? `${c.title}\n${c.project}` : c.title).toLowerCase(),
-      messages: c.messages.map((m) => m.text.toLowerCase()),
+      title: fold(c.project ? `${c.title}\n${c.project}` : c.title),
+      messages: c.messages.map((m) => fold(m.text)),
     })),
   };
 }
@@ -51,7 +71,7 @@ export function parseQuery(query: string): string[] {
   const re = /"([^"]+)"|(\S+)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(query)) !== null) {
-    const t = (m[1] ?? m[2]).trim().toLowerCase();
+    const t = fold((m[1] ?? m[2]).trim());
     if (t && !terms.includes(t)) terms.push(t);
   }
   return terms;
@@ -167,7 +187,7 @@ function snippetFor(conv: Conversation, lower: string, messageIndex: number, ter
   };
 }
 
-/** Sorted, non-overlapping `[start, end)` ranges of every term occurrence in already lower-cased text. */
+/** Sorted, non-overlapping `[start, end)` ranges of every term occurrence in already folded text (see `fold`). */
 export function highlightRanges(lower: string, terms: string[]): [number, number][] {
   const ranges: [number, number][] = [];
   for (const term of terms) {

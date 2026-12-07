@@ -32,7 +32,7 @@ const fixture = [
   conv("claude", "u1", "论文摘要修改", ["帮我改一下摘要，主线是多径时延估计。", "先用两句话说清主线：问题是什么，你的方法比已有方法好在哪里。"], 12, { url: "https://claude.ai/chat/u1" }),
   conv("gemini", "g1", "Weekend in Chicago", ["Plan a two-day trip to Chicago in winter.", "Day one: the Art Institute in the morning, then deep-dish pizza."], 40, { url: "https://gemini.google.com/app/g1" }),
   conv("claude-code", "s1", "qsub 作业排查", ["qsub 提交后作业一直是 Eqw 状态，怎么回事？", "集群需要 AFS 凭证。先执行 kinit 再执行 aklog，然后重新提交。"], 1, { project: "/work/cluster-jobs" }),
-  conv("codex", "t1", "Review the retry logic", ["Review the retry logic in client.py.", "The backoff never resets after a success, so one outage slows every later request."], 7, { project: "/work/api-client" }),
+  conv("codex", "t1", "Review the retry logic", ["Review the retry logic in client.py.", "The backoff never resets after a success, so one outage slows every later request.\n\nReset it like this:\n\n```python\nbackoff = 1\n```\n\n- then **retry** once\n- and log `attempt`"], 7, { project: "/work/api-client" }),
 ];
 
 const ext = resolve("dist/extension");
@@ -95,6 +95,24 @@ try {
   assert.equal(await page.textContent("#detail .d-title"), "qsub 作业排查");
   assert.equal(await page.textContent("#detail .cmd code"), "claude --resume s1");
   assert.equal(await page.textContent("#detail .msg.hit mark"), "aklog");
+
+  // An answer is shown formatted: the code block, the list, bold and inline code are real elements, with the search word marked.
+  await page.fill("#q", "backoff");
+  await page.waitForFunction(() => document.querySelector("#results li .r-title")?.textContent === "Review the retry logic");
+  await page.click("#results li");
+  assert.equal(await page.textContent("#detail .msg.assistant .md pre code"), "backoff = 1");
+  assert.equal(await page.getAttribute("#detail .msg.assistant .md pre", "data-lang"), "python");
+  assert.equal(await page.textContent("#detail .msg.assistant .md pre code mark"), "backoff");
+  assert.equal(await page.locator("#detail .msg.assistant .md ul li").count(), 2);
+  assert.equal(await page.textContent("#detail .msg.assistant .md li strong"), "retry");
+  assert.equal(await page.textContent("#detail .msg.assistant .md li code"), "attempt");
+  // One conversation saves as a Markdown note; the whole library as a zip of notes.
+  const [note] = await Promise.all([page.waitForEvent("download"), page.click("#detail .d-meta >> text=Save as Markdown")]);
+  assert.equal(note.suggestedFilename(), "Review the retry logic.md");
+  if (await page.isHidden("#panel")) await page.click("#manage");
+  const [all] = await Promise.all([page.waitForEvent("download"), page.click("#exportAll")]);
+  assert.match(all.suggestedFilename(), /^chattrove-\d{4}-\d\d-\d\d\.zip$/);
+  assert.match(await page.textContent("#status"), /5/);
 
   // Chinese substring, and a web conversation links back to its origin.
   await page.fill("#q", "时延估计");

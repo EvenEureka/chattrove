@@ -248,6 +248,27 @@ npm run e2e
 
 `npm run e2e` drives the built extension in headless Chromium, including a simulated sync, a jump, a hand-off and the local server.
 
+## 🔀 Coming from Chatrove (Gemini Vault)?
+
+[Chatrove](https://github.com/vuhuutam459-max/chatrove) (one "t", formerly Gemini Vault) is a separate MIT-licensed project with a similar name: a Python desktop archive and viewer you fill from exports. The two are unrelated. If you kept your history there, you can bring it along:
+
+1. In Chatrove: **Export → JSON archive (transfer)**. Export one account at a time, because the archive does not say which assistant a conversation came from: an account named `ChatGPT` or `Claude` is filed under that assistant here, anything else under Gemini.
+2. In ChatTrove: Library → Sources → **Import file…** and pick the `.json`.
+
+Conversations, messages, dates and canvas documents come across. Its AI tags and summaries are not in that archive and do not.
+
+As of December 2026, from each project's README:
+
+| | ChatTrove | Chatrove |
+|---|---|---|
+| Form | Browser extension + CLI + MCP server | Python app with a local web viewer |
+| Getting history in | Automatic from your signed-in tabs (ChatGPT, Claude, Gemini, DeepSeek, Kimi), coding sessions from disk | Import of exports (Takeout, `conversations.json`), optional Gemini scraper |
+| Back to the original chat, at the sentence | Yes | Not listed in its README |
+| Search | Words (accent-insensitive), plus by meaning with an in-browser model | Full-text (SQLite FTS5) |
+| Ask the archive | Through any AI tool over MCP | Built in, with a local Ollama model |
+| AI tags and summaries | No | Yes (Ollama) |
+| Formatted reading, Markdown export | Yes (code blocks, lists; no LaTeX rendering) | Yes (with LaTeX) |
+
 ## 🗺️ Roadmap
 
 - [x] MCP server
@@ -255,7 +276,7 @@ npm run e2e
 - [ ] Yuanbao, MiniMax, Doubao, Qwen
 - [ ] Firefox
 - [ ] Faster first-time indexing for search by meaning (WebGPU)
-- [ ] Export the whole library as Markdown
+- [x] Export the whole library as Markdown
 
 ## ⭐ If it saved you a scroll
 

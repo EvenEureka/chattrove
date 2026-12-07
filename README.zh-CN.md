@@ -248,6 +248,27 @@ npm run e2e
 
 `npm run e2e` 在无头 Chromium 里驱动构建好的插件，覆盖模拟同步、跳转、接着聊和本机服务。
 
+## 🔀 从 Chatrove（Gemini Vault）迁移过来？
+
+[Chatrove](https://github.com/vuhuutam459-max/chatrove)（一个 t，原名 Gemini Vault）是另一个名字相近的 MIT 开源项目：一个 Python 桌面存档和阅读器，数据靠导入官方导出文件。两个项目没有关系。如果你的历史存在那里，可以直接带过来：
+
+1. 在 Chatrove 里：**Export → JSON archive (transfer)**。请按账号分别导出，因为存档里不记录每条对话来自哪个助手：名为 `ChatGPT` 或 `Claude` 的账号会归到对应助手，其余归到 Gemini。
+2. 在 ChatTrove 里：对话库 → 数据来源 → **导入文件…**，选那个 `.json`。
+
+对话、消息、日期和 Canvas 文档都会带过来。它的 AI 标签和摘要不在存档里，带不过来。
+
+以下对比依据两个项目 2026 年 12 月的 README：
+
+| | ChatTrove | Chatrove |
+|---|---|---|
+| 形态 | 浏览器插件 + 命令行 + MCP 服务 | Python 程序 + 本地网页阅读器 |
+| 数据怎么进来 | 从已登录的标签页自动同步（ChatGPT、Claude、Gemini、DeepSeek、Kimi），编程会话从磁盘读取 | 导入导出文件（Takeout、`conversations.json`），可选的 Gemini 抓取器 |
+| 回到原对话并定位到那句话 | 有 | 它的 README 里没有提到 |
+| 搜索 | 关键词（忽略重音符号），加浏览器内模型的语义搜索 | 全文检索（SQLite FTS5） |
+| 向存档提问 | 通过任意 AI 工具走 MCP | 内置，用本地 Ollama 模型 |
+| AI 标签和摘要 | 无 | 有（Ollama） |
+| 排版阅读、导出 Markdown | 有（代码块、列表；不渲染 LaTeX） | 有（含 LaTeX） |
+
 ## 🗺️ 路线图
 
 - [x] MCP 服务
@@ -255,7 +276,7 @@ npm run e2e
 - [ ] 腾讯元宝、MiniMax、豆包、通义千问
 - [ ] Firefox
 - [ ] 用 WebGPU 加快“按意思搜索”的首次建索引
-- [ ] 把整个对话库导出为 Markdown
+- [x] 把整个对话库导出为 Markdown
 
 ## ⭐ 如果它帮你省下了一次翻找
 

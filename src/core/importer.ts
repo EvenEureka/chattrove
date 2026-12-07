@@ -1,4 +1,5 @@
 import { parseChatGPT } from "./parsers/chatgpt.ts";
+import { chatroveSource, isChatroveArchive, parseChatrove } from "./parsers/chatrove.ts";
 import { parseClaudeCode } from "./parsers/claudeCode.ts";
 import { parseClaudeWeb } from "./parsers/claudeWeb.ts";
 import { parseCodex } from "./parsers/codex.ts";
@@ -12,7 +13,7 @@ export function bundleHeader(): string {
   return JSON.stringify({ format: BUNDLE_FORMAT, version: BUNDLE_VERSION, createdAt: Date.now() });
 }
 
-export type ImportKind = "bundle" | "chatgpt-export" | "claude-export" | "claude-code" | "codex" | "unknown";
+export type ImportKind = "bundle" | "chatrove-archive" | "chatgpt-export" | "claude-export" | "claude-code" | "codex" | "unknown";
 
 export interface ImportResult {
   kind: ImportKind;
@@ -28,7 +29,30 @@ export interface ImportResult {
 export function importText(name: string, text: string): ImportResult {
   const trimmed = text.trimStart();
   if (trimmed.startsWith("[")) return importExportArray(trimmed);
+  if (/^\{\s*"export_metadata"/.test(trimmed)) {
+    const archive = importChatroveArchive(trimmed);
+    if (archive) return archive;
+  }
   return importLines(name, trimmed);
+}
+
+function importChatroveArchive(text: string): ImportResult | null {
+  let data: any;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isChatroveArchive(data)) return null;
+  const source = chatroveSource(data.export_metadata.account_email);
+  const conversations: Conversation[] = [];
+  let skipped = 0;
+  for (const raw of data.conversations) {
+    const c = parseChatrove(raw, source);
+    if (c) conversations.push(c);
+    else skipped++;
+  }
+  return { kind: "chatrove-archive", conversations, skipped };
 }
 
 function importExportArray(text: string): ImportResult {

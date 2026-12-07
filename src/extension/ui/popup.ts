@@ -1,9 +1,10 @@
 import { HANDOFF_TARGETS, handoffPrompt } from "../../core/handoff.ts";
-import { highlightRanges, parseQuery } from "../../core/search.ts";
+import { fold, highlightRanges, parseQuery } from "../../core/search.ts";
 import { type Conversation, type Source, SOURCE_LABEL, SOURCES, zeroCounts } from "../../core/types.ts";
 import { getConversations } from "../db.ts";
 import { type Hit, type Msg, type QueryReply, type SemanticStatus, SITE, WEB_SOURCES } from "../messages.ts";
 import { OVERLAY_FRESH_MS, OVERLAY_KEY } from "../overlay.ts";
+import { renderMarkdown } from "./md.ts";
 import { appendMarked, applyLook, el, fmtShort, keyHint, onSyncedOrigin, resumeCommand, tile } from "./common.ts";
 import { locale, t } from "./i18n.ts";
 
@@ -199,8 +200,8 @@ function render(): void {
 
 /** The snippet is shown with whitespace runs collapsed; find the same highlighted words in the collapsed text. */
 function collapse(original: string, ranges: [number, number][], collapsed: string): [number, number][] {
-  const lower = collapsed.toLowerCase();
-  const terms = [...new Set(ranges.map(([a, b]) => original.slice(a, b).replace(/\s+/g, " ").toLowerCase()).filter(Boolean))];
+  const lower = fold(collapsed);
+  const terms = [...new Set(ranges.map(([a, b]) => fold(original.slice(a, b).replace(/\s+/g, " "))).filter(Boolean))];
   const out: [number, number][] = [];
   for (const term of terms) {
     for (let from = 0; ; ) {
@@ -239,7 +240,7 @@ function showPreview(): void {
 /** A long message is cut around its first highlighted word. */
 function excerpt(text: string, terms: string[]): string {
   if (text.length <= PREVIEW_CHARS) return text;
-  const first = terms.length ? highlightRanges(text.toLowerCase(), terms)[0]?.[0] ?? 0 : 0;
+  const first = terms.length ? highlightRanges(fold(text), terms)[0]?.[0] ?? 0 : 0;
   const from = Math.max(0, Math.min(first - 200, text.length - PREVIEW_CHARS));
   return (from > 0 ? "…" : "") + text.slice(from, from + PREVIEW_CHARS) + (from + PREVIEW_CHARS < text.length ? "…" : "");
 }
@@ -274,7 +275,10 @@ async function renderPreview(): Promise<void> {
       const box = el("div", `msg ${m.role}`);
       const text = excerpt(m.text, terms);
       const mb = el("div", "body");
-      appendMarked(mb, text, terms.length ? highlightRanges(text.toLowerCase(), terms) : []);
+      if (m.role === "assistant") {
+        mb.classList.add("md");
+        renderMarkdown(mb, text, terms);
+      } else appendMarked(mb, text, terms.length ? highlightRanges(fold(text), terms) : []);
       box.append(mb);
       if (i === hit) {
         box.classList.add("hit");

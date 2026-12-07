@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0 (2026-12-06)
+
+- Answers are shown formatted in the Library and in the preview: headings, lists, quotes, code blocks with their language, bold, italics, inline code and links. Built as elements with text set as text, so nothing in a message runs as markup. LaTeX is shown as written, not rendered.
+- Export: **Save as Markdown** on a conversation, and **Export all as Markdown (.zip)** in Sources, one note per conversation in a folder per assistant, each with a YAML header that Obsidian reads.
+- Search ignores accents in both directions ("da nang" finds "Đà Nẵng", "café" finds "cafe"); the original spelling is what gets highlighted and what the jump looks for on the page.
+- Import of a Chatrove / Gemini Vault JSON archive, for people moving from that project; its own sample archive imports in full (6 conversations, 18 messages). Not tried on a real user's archive.
+
 ## 1.0.0 (2026-12-06)
 
 - The search panel opens over the page you are on (`Alt+Shift+F`), centred, with the page dimmed behind it. `Esc`, a click outside, or the shortcut again closes it. It uses `activeTab`: access to the tab in front at the moment of the key press, and no access to all websites. On pages the browser does not let extensions touch, the toolbar popup opens as before. A web page that frames the panel by itself gets a blank frame.

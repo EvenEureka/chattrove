@@ -80,6 +80,13 @@ export function clip(text: string): string {
 }
 
 export function titleFrom(text: string): string {
+  // A conversation opened with a ChatTrove hand-off note is named after what it carries on, not after the note.
+  if (text.includes("(ChatTrove · continues ")) {
+    const next = (text.split(/My next message:|我接下来的问题：/).pop() ?? "").trim();
+    const was = /\(title: (.+?)(?:, \d{4}-\d{2}-\d{2})?\)\./.exec(text)?.[1] ?? /（标题：(.+?)(?:，\d{4}-\d{2}-\d{2})?）/.exec(text)?.[1];
+    const named = next && next !== text.trim() ? next : (was ?? "").replace(/^↪\s*/, "");
+    if (named) return "↪ " + titleFrom(named);
+  }
   const line = text.split("\n").find((l) => l.trim().length > 0) ?? "";
   const t = line.trim().replace(/\s+/g, " ");
   return t.length > 80 ? t.slice(0, 80) + "…" : t;

@@ -68,8 +68,8 @@ test("a long conversation becomes: the first request, later requests one line ea
   const b = handoffBrief(conv(texts), { maxChars: 8000, tools: true });
   assert.ok(b.length <= 8000, String(b.length));
   assert.ok(b.includes("## What I asked for at the start\n\nrequest 0: please do step 0"));
-  assert.ok(b.includes("## What I asked for along the way, in order"));
-  assert.match(b, /\n- request 20: please do step 20 with details d+…\n/);
+  assert.ok(b.includes("## What I asked for along the way, and how each reply opened, in order"));
+  assert.match(b, /\n- request \d+: please do step \d+ with details d+…\n  → answer \d+ a+…\n/);
   assert.match(b, /\(\d+ earlier ones not listed\)/);
   assert.match(b, /## Where it stopped \(the last \d+ messages, word for word\)/);
   assert.ok(b.includes("Me: final question without an answer"));
@@ -101,4 +101,22 @@ test("a stored conversation that opens with a hand-off note is linked to the one
   // The assistant quoting the mark back does not create a link.
   const d: Conversation = { ...conv(["hi", handoffMark("codex:x")]), id: "gemini:w", source: "gemini", nativeId: "w" };
   assert.deepEqual(continuedFrom(d), []);
+});
+
+test("each request along the way carries how the reply to it opened, skipping greetings, questions back and code", () => {
+  const texts = ["start: build the importer " + "s".repeat(1500), "ok " + "o".repeat(1500)];
+  texts.push("use sqlite or files?", "Sure!\n\nFiles are enough here: one NDJSON file, rewritten on change. Want me to start?\n\n```js\nconst x = 1\n```");
+  texts.push("and where does it live?", "## Location\n\n- It goes under ~/.local/share/chattrove by default.\n- Override with --library.");
+  for (let i = 0; i < 6; i++) texts.push(`later request ${i} ` + "l".repeat(900), `later answer ${i} ` + "m".repeat(900));
+  const b = handoffBrief(conv(texts), { maxChars: 9000 });
+  assert.ok(b.includes("- use sqlite or files?\n  → Files are enough here: one NDJSON file, rewritten on change."), b.slice(0, 2500));
+  assert.ok(b.includes("- and where does it live?\n  → It goes under ~/.local/share/chattrove by default."));
+});
+
+test("a session opened with a hand-off note is titled after what it carries on", async () => {
+  const { titleFrom } = await import("../src/core/types.ts");
+  const note = handoffBrief(conv(["build the importer", "ok"]), {});
+  assert.equal(titleFrom(note), "↪ " + conv(["build the importer", "ok"]).title);
+  assert.equal(titleFrom(note + "now add the tests\nand docs"), "↪ now add the tests");
+  assert.equal(titleFrom("plain first line\nsecond"), "plain first line");
 });

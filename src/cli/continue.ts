@@ -6,7 +6,7 @@
  */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { continuedFrom, handoffBrief } from "../core/handoff.ts";
+import { handoffBrief, lineage } from "../core/handoff.ts";
 import { buildIndex, search } from "../core/search.ts";
 import { type Conversation, SOURCE_LABEL } from "../core/types.ts";
 import { defaultLibrary, everything, type EverythingOptions } from "./library.ts";
@@ -35,8 +35,7 @@ export function latest(all: Conversation[], dir: string, notFrom?: string): Conv
 }
 
 export function noteFor(all: Conversation[], conv: Conversation, maxChars?: number): string {
-  const [prev] = continuedFrom(conv);
-  return handoffBrief(conv, { tools: true, maxChars, earlier: prev ? all.find((c) => c.id === prev)?.title : undefined });
+  return handoffBrief(conv, { tools: true, maxChars, earlier: lineage(conv, (id) => all.find((c) => c.id === id)) });
 }
 
 const USAGE = `Usage: chattrove continue (ID | WORDS… | --last) [--in codex|claude] [--max-chars N] [--library FILE] [--no-library]

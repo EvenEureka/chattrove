@@ -300,6 +300,32 @@ try {
   assert.ok(boxText.includes("question 0 about zebrafish") && boxText.endsWith("(End of background.)"));
   await site.waitForSelector("#chattrove-overlay", { state: "detached" });
   await site.evaluate(() => document.querySelector("#box").remove());
+  // A rich editor that takes the paste for itself and writes it a moment later (as Claude, Gemini and Kimi do)
+  // gets the text once, not once from the paste and again typed in. Found on the real sites.
+  await site.evaluate(() => {
+    const box = document.createElement("div");
+    box.id = "rich";
+    box.contentEditable = "true";
+    box.setAttribute("role", "textbox");
+    box.style.minHeight = "20px";
+    box.addEventListener("paste", (e) => {
+      e.preventDefault();
+      const text = e.clipboardData.getData("text/plain");
+      setTimeout(() => box.append(text), 150);
+    });
+    document.body.append(box);
+    box.focus();
+  });
+  assert.equal(await openOver(site), "ok");
+  panel = panelOf(site);
+  await panel.fill("#q", "aquarium");
+  await panel.waitForFunction(() => document.querySelector("#results li .r-title")?.textContent === "Synced chat 0");
+  await panel.press("#q", "Shift+Enter");
+  await site.waitForFunction(() => document.querySelector("#rich").textContent.includes("(End of background.)"));
+  await site.waitForTimeout(900);
+  assert.equal((await site.evaluate(() => document.querySelector("#rich").textContent)).split("(ChatTrove · continues").length - 1, 1, "the note was written twice");
+  await site.waitForSelector("#chattrove-overlay", { state: "detached" });
+  await site.evaluate(() => document.querySelector("#rich").remove());
   // With no message box on the page, the note is on the clipboard and the page says so.
   assert.equal(await openOver(site), "ok");
   panel = panelOf(site);

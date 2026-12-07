@@ -123,8 +123,37 @@ export interface BriefOptions {
   mode?: "continue" | "background";
   /** Say that the full conversation can be read through the chattrove tools (for readers that have them). */
   tools?: boolean;
-  /** Title of the conversation this one itself continued, when known. */
-  earlier?: string;
+  /** The conversations this one was handed on from, oldest first (see `lineage`). */
+  earlier?: { title: string; asked: string }[];
+}
+
+/** The chain of hand-offs behind a conversation, oldest first: each one's title and what was first asked in it. */
+export function lineage(conv: Conversation, find: (id: string) => Conversation | undefined, max = 5): { title: string; asked: string }[] {
+  const out: { title: string; asked: string }[] = [];
+  const seen = new Set([conv.id]);
+  let at: Conversation | undefined = conv;
+  while (at && out.length < max) {
+    const prev: string | undefined = continuedFrom(at).find((id) => !seen.has(id));
+    at = prev ? find(prev) : undefined;
+    if (!at) break;
+    seen.add(at.id);
+    // A conversation that itself opened with a hand-off note: what was asked is what followed the note.
+    const first = at.messages.find((m) => m.role === "user")?.text ?? "";
+    const own = first.includes("ChatTrove · continues") ? first.split(/My next message:|我接下来的问题：/).pop() ?? "" : first;
+    out.unshift({ title: at.title || "(untitled)", asked: own.replace(/\s+/g, " ").trim().slice(0, 200) });
+  }
+  return out;
+}
+
+/** The sentence a reply opens its substance with: the first one of some length that is not a question back. */
+function gist(reply: string, max: number): string {
+  const sentences = reply
+    .replace(/```[\s\S]*?```/g, " ")
+    .split(/(?<=[.!?。！？])\s+|\n+/)
+    .map((s) => s.replace(/^[#>*\-\s\d.)]+/, "").replace(/[*_`]/g, "").trim())
+    .filter(Boolean);
+  const pick = sentences.find((s) => s.length >= 25 && !/[?？]$/.test(s)) ?? sentences[0] ?? "";
+  return pick.length > max ? pick.slice(0, max - 1).trimEnd() + "…" : pick;
 }
 
 const oneLine = (s: string, max: number) => {
@@ -147,7 +176,16 @@ export function handoffBrief(conv: Conversation, options: BriefOptions = {}): st
   const from = SOURCE_LABEL[conv.source];
   const who = (role: string) => (role === "user" ? (zh ? "我" : "Me") : from);
   const day = conv.updatedAt ? new Date(conv.updatedAt).toISOString().slice(0, 10) : "";
-  const msgs = conv.messages;
+  // A hand-off note this conversation itself opened with is not quoted again: the chain above stands for it,
+  // so notes do not grow inside notes. Without the chain (the earlier conversation is gone) it is kept.
+  const stood = zh ? "[这里原是一份来自更早对话的交接说明，见上文]" : "[a hand-off note from an earlier conversation stood here; see above]";
+  const msgs = options.earlier?.length
+    ? conv.messages.map((m) => {
+        if (m.role !== "user" || !m.text.includes("(ChatTrove · continues ")) return m;
+        const own = (m.text.split(/My next message:|我接下来的问题：/).pop() ?? "").trim();
+        return { ...m, text: own && own !== m.text.trim() ? `${stood}\n${own}` : stood };
+      })
+    : conv.messages;
   const cutNote = zh ? "[…此条已截断…]" : "[…cut short…]";
 
   const head =
@@ -159,8 +197,14 @@ export function handoffBrief(conv: Conversation, options: BriefOptions = {}): st
         ? `补充背景：下面是我之前和 ${from} 的一段对话的要点（标题：${conv.title}${day ? `，${day}` : ""}），和我们现在聊的有关。`
         : `For background: below are the essentials of a conversation I had earlier with ${from} (title: ${conv.title}${day ? `, ${day}` : ""}). It bears on what we are doing now.`;
   const lines: string[] = [head, handoffMark(conv.id)];
-  if (conv.project) lines.push(zh ? `工作目录：${conv.project}` : `It was work in: ${conv.project}`);
-  if (options.earlier) lines.push(zh ? `它本身接续了更早的一段对话：${options.earlier}` : `It was itself a continuation of an earlier conversation: ${options.earlier}`);
+  // For a coding session the project is the directory worked in; on the chat sites it is the name of a project folder.
+  const coding = conv.source === "claude-code" || conv.source === "codex";
+  if (conv.project) lines.push(coding ? (zh ? `工作目录：${conv.project}` : `It was work in: ${conv.project}`) : zh ? `所在项目：${conv.project}` : `It was in the project: ${conv.project}`);
+  const before: string[] = [];
+  if (options.earlier?.length) {
+    before.push(zh ? "## 在这之前（更早的对话，从最早开始）" : "## Before this conversation (earlier ones it continued, oldest first)");
+    before.push(options.earlier.map((e) => `- ${oneLine(e.title, 80)}${e.asked ? (zh ? "：" : ": ") + oneLine(e.asked, 160) : ""}`).join("\n"));
+  }
 
   const closing: string[] = [];
   if (options.tools)
@@ -174,7 +218,7 @@ export function handoffBrief(conv: Conversation, options: BriefOptions = {}): st
     closing.push(zh ? "我接下来的问题：" : "My next message:");
   } else closing.push(zh ? "（背景到此为止。）" : "(End of background.)");
 
-  const fixed = lines.join("\n").length + closing.join("\n\n").length + 200;
+  const fixed = lines.join("\n").length + before.join("\n\n").length + closing.join("\n\n").length + 200;
   const budget = Math.max(1500, maxChars - fixed);
   const whole = msgs.map((m) => `${who(m.role)}: ${m.text}`).join("\n\n");
 
@@ -204,16 +248,27 @@ export function handoffBrief(conv: Conversation, options: BriefOptions = {}): st
     // What the user asked for between the start and that tail, one line each.
     const between = users.filter((x) => x.i > (first?.i ?? -1) && x.i < start);
     if (between.length) {
-      const keep = between.slice(-14);
-      body.push(zh ? "## 中途我提过的要求（按顺序）" : "## What I asked for along the way, in order");
-      if (keep.length < between.length) body.push(zh ? `（更早的 ${between.length - keep.length} 条未列出）` : `(${between.length - keep.length} earlier ones not listed)`);
-      body.push(keep.map((x) => `- ${oneLine(x.m.text, 180)}`).join("\n"));
+      // Each request with how the reply to it opened: the nearest thing to "what was decided" that a rule can give.
+      const room = Math.floor(budget * 0.3);
+      const rows: string[] = [];
+      let size = 0;
+      for (let k = between.length - 1; k >= 0 && rows.length < 14; k--) {
+        const x = between[k];
+        const reply = msgs[x.i + 1]?.role === "assistant" ? gist(msgs[x.i + 1].text, 150) : "";
+        const row = `- ${oneLine(x.m.text, 170)}${reply ? `\n  → ${reply}` : ""}`;
+        if (size + row.length > room && rows.length > 0) break;
+        rows.unshift(row);
+        size += row.length + 1;
+      }
+      body.push(zh ? "## 中途我提过的要求，以及每次回答的开头（按顺序）" : "## What I asked for along the way, and how each reply opened, in order");
+      if (rows.length < between.length) body.push(zh ? `（更早的 ${between.length - rows.length} 条未列出）` : `(${between.length - rows.length} earlier ones not listed)`);
+      body.push(rows.join("\n"));
     }
     if (tail.length) body.push(zh ? `## 停下来的地方（最后 ${tail.length} 条，原文）` : `## Where it stopped (the last ${tail.length} messages, word for word)`, `<last_messages>\n${tail.join("\n\n")}\n</last_messages>`);
   }
   const last = msgs[msgs.length - 1];
   if (last && mode === "continue") body.push(last.role === "user" ? (zh ? "（最后一条是我发的，还没有得到回答。）" : "(The last message was mine and has no answer yet.)") : zh ? `（对话停在 ${from} 的回答上。）` : `(It stopped on ${from}'s answer.)`);
 
-  const out = [lines.join("\n"), ...body, ...closing].join("\n\n").replace(/\n\n\n+/g, "\n\n");
+  const out = [lines.join("\n"), ...before, ...body, ...closing].join("\n\n").replace(/\n\n\n+/g, "\n\n");
   return mode === "continue" ? out + " " : out;
 }

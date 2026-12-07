@@ -29,7 +29,7 @@ export function findEditor(): HTMLElement | null {
 const typed = (e: HTMLElement) => (e instanceof HTMLTextAreaElement ? e.value : (e.innerText ?? "")).trim().length;
 
 /** Puts text into a message box the way a paste would, so the site's own editor code handles it. */
-export function writeInto(editor: HTMLElement, text: string): boolean {
+export async function writeInto(editor: HTMLElement, text: string): Promise<boolean> {
   editor.focus();
   if (editor instanceof HTMLTextAreaElement) {
     const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
@@ -40,7 +40,10 @@ export function writeInto(editor: HTMLElement, text: string): boolean {
   const before = typed(editor);
   const data = new DataTransfer();
   data.setData("text/plain", text);
-  editor.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  // dispatchEvent is false when the site's editor took the paste for itself. Several do the work a moment later
+  // (Claude, Gemini, Kimi), so the box gets time to grow first: typing the text in as well would put it there twice.
+  const taken = !editor.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  for (let i = 0; i < (taken ? 10 : 2) && typed(editor) <= before; i++) await new Promise((r) => setTimeout(r, 60));
   if (typed(editor) > before) return true;
   // Editors that ignore synthetic paste events still accept an insertText command.
   document.execCommand("insertText", false, text);
@@ -52,12 +55,12 @@ async function tryHandoff(source: Source): Promise<void> {
   if (!h || h.target !== source || Date.now() - h.at > FRESH_MS) return;
   await chrome.storage.local.remove(HANDOFF_KEY);
   const started = Date.now();
-  const tick = () => {
+  const tick = async () => {
     const editor = findEditor();
-    if (editor && writeInto(editor, h.text)) return;
-    if (Date.now() - started < GIVE_UP_MS) setTimeout(tick, 500);
+    if (editor && (await writeInto(editor, h.text))) return;
+    if (Date.now() - started < GIVE_UP_MS) setTimeout(() => void tick(), 500);
   };
-  tick();
+  void tick();
 }
 
 export function installHandoff(source: Source): void {

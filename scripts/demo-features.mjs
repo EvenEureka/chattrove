@@ -1,0 +1,360 @@
+// Records one short clip per feature for the README, from the built extension with made-up demo data:
+//   node build.mjs && node scripts/demo-features.mjs OUT_DIR [name…]
+//   for n in OUT_DIR/*/; do python3 scripts/demo-gif.py $n docs/assets/$(basename $n).gif; done
+// The browser clips are the real extension at work. The two terminal clips are drawn, with the text of real
+// runs (2026-12-06: `chattrove continue --in codex` started Codex 0.160; Claude Code called the MCP tools),
+// the working directory shortened to ~/code/api.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { chromium } from "playwright-core";
+import { handoffBrief } from "../src/core/handoff.ts";
+import { chatPage, conv, extras, findChrome, fixture, SIDEBAR } from "./demo-lib.mjs";
+
+const out = resolve(process.argv[2] ?? "demo-out");
+const only = process.argv.slice(3);
+const wanted = (name) => only.length === 0 || only.includes(name);
+
+// A coding session and the one that carried it on in another tool.
+const rl1 = conv("claude-code", "rl1", "Rate limiter for the API", [
+  "Add a rate limiter to limiter.js: 100 requests per minute per API key, sliding window.",
+  "A sliding-window log per key is the simplest correct choice here: keep the timestamps of the last minute and count them. I will write allow(key) in limiter.js that way.",
+  "Keep it in memory, no Redis.",
+  "In memory it is: a Map from key to an array of timestamps, pruned on every call. Next step is the pruning and a test for the 101st request.",
+], 1, { project: "/work/api" });
+const rl2 = conv("codex", "rl2", "↪ Rate limiter for the API", [
+  handoffBrief(rl1, { tools: true }) + "write the pruning and the test for the 101st request",
+  "Done. `allow(key)` now drops timestamps older than 60 s before counting, and `limiter.test.js` checks that request 101 inside one minute is refused.",
+], 0, { project: "/work/api" });
+const library = [...fixture, rl1, rl2];
+
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const icon = `data:image/png;base64,${readFileSync("src/extension/icons/icon48.png").toString("base64")}`;
+const KBD = `kbd{position:absolute;left:24px;bottom:22px;font:600 15px system-ui;background:#1f1d1a;color:#fff;padding:7px 14px;border-radius:9px;box-shadow:0 6px 18px rgba(0,0,0,.25)}`;
+
+/** A page screenshot inside a drawn browser window. */
+const inWindow = (png, { label, addr = "any page", open = false, right = false }) => `<!doctype html><style>
+  body{margin:0;width:1200px;height:750px;background:#e9e7e2;font:13px system-ui,sans-serif;overflow:hidden}
+  .bar{height:44px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#dedbd5;box-sizing:border-box}
+  .dot{width:12px;height:12px;border-radius:50%}
+  .addr{flex:1;margin:0 14px;height:28px;border-radius:14px;background:#f4f3ef;display:flex;align-items:center;padding:0 14px;color:#57534e}
+  .ext{width:26px;height:26px;border-radius:7px;${open ? "box-shadow:0 0 0 3px #b4532a55;" : ""}}
+  .bg{display:block;width:1200px;height:706px}
+  ${KBD}
+</style>
+<div class="bar"><span class="dot" style="background:#ec6a5e"></span><span class="dot" style="background:#f4bf4f"></span><span class="dot" style="background:#61c554"></span>
+  <div class="addr">${esc(addr)}</div><img class="ext" src="${icon}"></div>
+<img class="bg" src="data:image/png;base64,${png.toString("base64")}">
+${label ? `<kbd${right ? ' style="left:auto;right:24px"' : ""}>${esc(label)}</kbd>` : ""}`;
+
+/** A drawn terminal or text file. `lines` are [class, text] pairs; classes: p prompt, d dim, a accent, g green, w white. */
+const inTerminal = (title, lines, label, light = false) => `<!doctype html><style>
+  body{margin:0;width:1200px;height:750px;background:#e9e7e2;overflow:hidden}
+  .win{margin:26px 40px 0;height:650px;border-radius:12px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.28);background:${light ? "#fbfaf7" : "#1b1a18"}}
+  .bar{height:38px;display:flex;align-items:center;gap:8px;padding:0 14px;background:${light ? "#e7e4de" : "#2a2826"};color:${light ? "#57534e" : "#a8a29e"};font:13px system-ui,sans-serif}
+  .dot{width:12px;height:12px;border-radius:50%}
+  .bar span.t{flex:1;text-align:center;margin-right:60px}
+  pre{margin:0;padding:18px 22px;font:16px/1.62 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;color:${light ? "#292524" : "#d6d3d1"};white-space:pre-wrap;word-break:break-word}
+  .p{color:#8fbf7f}.d{color:${light ? "#a8a29e" : "#8a8580"}}.a{color:${light ? "#b4532a" : "#e8a078"}}.g{color:#8fbf7f}.w{color:${light ? "#0c0a09" : "#fafaf9"};font-weight:600}
+  .cur{display:inline-block;width:9px;height:17px;background:#d6d3d1;vertical-align:-3px}
+  ${KBD}
+</style>
+<div class="win"><div class="bar"><span class="dot" style="background:#ec6a5e"></span><span class="dot" style="background:#f4bf4f"></span><span class="dot" style="background:#61c554"></span><span class="t">${esc(title)}</span></div>
+<pre>${lines.map(([c, t]) => (c === "cur" ? `<span class="cur"></span>` : `<span class="${c}">${esc(t)}</span>`)).join("")}</pre></div>
+${label ? `<kbd>${esc(label)}</kbd>` : ""}`;
+
+const work = await mkdtemp(join(tmpdir(), "chattrove-demo-"));
+const bundleOf = async (name, convs) => {
+  const f = join(work, name);
+  await writeFile(f, [JSON.stringify({ format: "chattrove-bundle", version: 1 }), ...convs.map((c) => JSON.stringify(c))].join("\n"));
+  return f;
+};
+const ext = resolve("dist/extension");
+const context = await chromium.launchPersistentContext(join(work, "profile"), {
+  executablePath: findChrome(),
+  headless: false,
+  args: ["--headless=new", "--no-sandbox", `--disable-extensions-except=${ext}`, `--load-extension=${ext}`, "--force-device-scale-factor=2",
+    "--host-resolver-rules=MAP chatgpt.com 127.0.0.1:9, MAP claude.ai 127.0.0.1:9, MAP gemini.google.com 127.0.0.1:9, MAP chat.deepseek.com 127.0.0.1:9, MAP www.kimi.com 127.0.0.1:9, MAP www.kimi.ai 127.0.0.1:9"],
+  viewport: { width: 1200, height: 706 },
+  deviceScaleFactor: 2,
+  colorScheme: "light",
+  locale: "en-US",
+  acceptDownloads: true,
+});
+const server = createServer((req, res) => {
+  res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+  res.end(chatPage("New chat", [], ["New chat", ...SIDEBAR], true));
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+
+try {
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker", { timeout: 15000 }));
+  const base = `chrome-extension://${new URL(worker.url()).host}`;
+  const stage = await context.newPage();
+  await stage.setViewportSize({ width: 1200, height: 750 });
+
+  /** Collects the frames of one clip and writes them where demo-gif.py looks. */
+  const clip = (name) => {
+    const dir = join(out, name, "frames");
+    mkdirSync(dir, { recursive: true });
+    const list = [];
+    const add = async (html, ms) => {
+      await stage.setContent(html);
+      await stage.waitForTimeout(60);
+      const file = `f${String(list.length).padStart(2, "0")}.png`;
+      await stage.screenshot({ path: join(dir, file) });
+      list.push({ file, ms });
+    };
+    return {
+      page: async (p, ms, o) => add(inWindow(await p.screenshot(), o), ms),
+      term: (title, lines, ms, label, light) => add(inTerminal(title, lines, label, light), ms),
+      done: () => {
+        writeFileSync(join(dir, "frames.json"), JSON.stringify(list));
+        console.log(`${name}: ${list.length} frames`);
+      },
+    };
+  };
+
+  // ---- the library, filled with the demo conversations ----
+  const lib = await context.newPage();
+  await lib.goto(`${base}/ui/search.html`);
+  await lib.setInputFiles("#file", await bundleOf("bundle.ndjson", library));
+  await lib.waitForFunction((n) => document.querySelectorAll("#results li[data-source]").length === n, library.length);
+  await lib.click("#manage");
+
+  const site = await context.newPage();
+  const siteUrl = `http://127.0.0.1:${server.address().port}/`;
+  const openPanel = async () => {
+    const opened = await worker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ url: "http://127.0.0.1/*" });
+      return globalThis.chattroveOpenSearch(tab);
+    });
+    if (opened !== "ok") throw new Error(`the panel did not open over the page: ${opened}`);
+    const panel = site.frames().find((f) => f.url().includes("/ui/popup.html"));
+    await panel.waitForSelector("#results li[data-source]");
+    await panel.waitForSelector("#preview .msg");
+    await site.waitForTimeout(450);
+    return panel;
+  };
+  const typeInto = async (panel, c, query, title, label) => {
+    for (let i = 1; i <= query.length; i++) {
+      await panel.fill("#q", query.slice(0, i));
+      await site.waitForTimeout(170);
+      if (i === query.length) {
+        await panel.waitForFunction((t) => document.querySelector("#preview .p-title")?.textContent === t && document.querySelector("#preview .msg.hit mark"), title);
+        await site.waitForTimeout(250);
+      }
+      if (i % 2 === 0 || i === query.length) await c.page(site, i === query.length ? 1700 : 130, { label, open: true });
+    }
+  };
+
+  // ---- add an earlier conversation to the chat you are in ----
+  if (wanted("insert")) {
+    const c = clip("insert");
+    await site.goto(siteUrl);
+    await site.bringToFront();
+    await site.click("textarea");
+    await c.page(site, 1100, { label: "in a new chat · Alt + Shift + F", addr: "a chat with any assistant" });
+    const panel = await openPanel();
+    await c.page(site, 800, { label: "in a new chat · Alt + Shift + F", addr: "a chat with any assistant", open: true });
+    await typeInto(panel, c, "stuck in eqw", "qsub job stuck in Eqw", "find the earlier conversation");
+    await c.page(site, 1100, { label: "Shift + Enter ↵", open: true });
+    await panel.press("#q", "Shift+Enter");
+    await site.waitForFunction(() => document.querySelector("textarea").value.includes("(End of background.)"));
+    await site.waitForSelector("#chattrove-overlay", { state: "detached" });
+    await site.waitForTimeout(400);
+    await c.page(site, 4200, { label: "its essentials are in your message box · you add your question and send", addr: "a chat with any assistant" });
+    c.done();
+  }
+
+  // ---- hand a conversation on to another assistant ----
+  if (wanted("handoff")) {
+    const c = clip("handoff");
+    await site.goto(siteUrl);
+    await site.bringToFront();
+    await c.page(site, 900, { label: "Alt + Shift + F" });
+    const panel = await openPanel();
+    await typeInto(panel, c, "kalman gain", "Position filter keeps drifting", "a conversation that stopped half-way in ChatGPT");
+    await c.page(site, 1300, { label: "Alt + 2 · continue in Claude", open: true });
+    await context.route("https://claude.ai/**", (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 503, body: "" });
+      return route.fulfill({ contentType: "text/html", body: chatPage("New chat", [], ["New chat", "Sensor fusion write-up", "Cover letter for the robotics internship", "Trip to Kyoto"], true) });
+    });
+    const [tab] = await Promise.all([context.waitForEvent("page"), panel.press("#q", "Alt+Digit2")]);
+    await tab.waitForLoadState("domcontentloaded").catch(() => {});
+    // A tab the extension opens goes to the real address, which is unreachable here; the same tab is sent
+    // to the stand-in page while the note is still waiting, and the content script writes it in.
+    const filled = () => tab.evaluate(() => (document.querySelector("textarea")?.value ?? "").includes("hand-off note")).catch(() => false);
+    if (!(await filled())) await tab.goto("https://claude.ai/new");
+    await tab.waitForFunction(() => (document.querySelector("textarea")?.value ?? "").includes("hand-off note"), null, { timeout: 20000 });
+    await tab.setViewportSize({ width: 1200, height: 706 });
+    await tab.waitForTimeout(500);
+    await c.page(tab, 4500, { label: "a new chat in Claude, the hand-off note written in · you press send", addr: "a new chat in the other assistant" });
+    await tab.close();
+    await context.unroute("https://claude.ai/**");
+    c.done();
+  }
+
+  // ---- the chain of hand-offs, in the Library ----
+  if (wanted("chain")) {
+    const c = clip("chain");
+    await lib.bringToFront();
+    await lib.reload();
+    await lib.fill("#q", "rate limiter");
+    await lib.waitForFunction(() => document.querySelectorAll("#results li[data-source]").length === 2);
+    await lib.waitForTimeout(300);
+    await c.page(lib, 1300, { label: "two sessions, two tools, one piece of work", addr: "ChatTrove · Library" });
+    await lib.click('#results li[data-source="codex"]');
+    await lib.waitForSelector("#detail .chain .chain-link");
+    await lib.waitForTimeout(400);
+    await c.page(lib, 2600, { label: "the Codex session knows what it continues", addr: "ChatTrove · Library" });
+    await lib.click("#detail .chain .chain-link");
+    await lib.waitForFunction(() => document.querySelector("#detail .chain .chain-label")?.textContent === "Continued in");
+    await lib.waitForTimeout(400);
+    await c.page(lib, 3000, { label: "…and the Claude Code session links forward", addr: "ChatTrove · Library" });
+    c.done();
+  }
+
+  // ---- Markdown export ----
+  if (wanted("export")) {
+    const c = clip("export");
+    await lib.bringToFront();
+    await lib.fill("#q", "kalman gain");
+    await lib.waitForFunction(() => document.querySelectorAll("#results li[data-source]").length === 4);
+    await lib.click("#results li");
+    await lib.waitForSelector("#detail .msg.hit");
+    await lib.waitForTimeout(300);
+    await c.page(lib, 1600, { label: "Save as Markdown", addr: "ChatTrove · Library" });
+    const [one] = await Promise.all([lib.waitForEvent("download"), lib.click("#detail .d-meta >> text=Save as Markdown")]);
+    const md = readFileSync(await one.path(), "utf8");
+    await c.term(one.suggestedFilename(), [["", md.split("\n").slice(0, 24).join("\n") + "\n"], ["d", "…"]], 3200, "a plain Markdown note, ready for Obsidian or git", true);
+    await lib.fill("#q", "");
+    await lib.click("#manage");
+    await lib.waitForSelector("#exportAll");
+    await lib.locator("#exportAll").scrollIntoViewIfNeeded();
+    await lib.waitForTimeout(300);
+    await c.page(lib, 1500, { label: "Settings → Export all", addr: "ChatTrove · Library" });
+    const [all] = await Promise.all([lib.waitForEvent("download"), lib.click("#exportAll")]);
+    const zipPath = join(work, "all.zip");
+    await all.saveAs(zipPath);
+    const names = execFileSync("python3", ["-c", "import sys, zipfile; print('\\n'.join(zipfile.ZipFile(sys.argv[1]).namelist()))", zipPath], { encoding: "utf8" }).trim().split("\n");
+    await lib.click("#manage");
+    await c.term(all.suggestedFilename(), [["d", `$ unzip -l ${all.suggestedFilename()}\n`], ["", names.slice(0, 18).map((n) => "  " + n).join("\n") + "\n"], ["d", `  ${names.length} files, one folder per assistant`]], 3600, "…or the whole library as one zip", true);
+    c.done();
+  }
+
+  // ---- an export from Chatrove (Gemini Vault) ----
+  if (wanted("import")) {
+    const c = clip("import");
+    const t0 = Date.now() - 20 * 86_400_000;
+    const archive = {
+      export_metadata: { version: "1.0.0", account_email: "someone@example.com", total_conversations: 3 },
+      conversations: [
+        ["v1", "Async tutorial", "Explain async and await in Python.", "An async function returns a coroutine; await hands control back to the event loop until the result is ready."],
+        ["v2", "Budget for the Lisbon trip", "Split a 1,400 euro budget over five days.", "Roughly 120 a day for food and transport, 500 for lodging, 300 held back."],
+        ["v3", "Regex for log lines", "Match an ISO timestamp at the start of a line.", "Use ^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2} and anchor it with the multiline flag."],
+      ].map(([id, title, q, a], i) => ({ id, title, created_time: t0 + i * 3_600_000, updated_time: t0 + i * 3_600_000 + 60_000,
+        messages: [{ role: "user", content: q, timestamp: t0 + i * 3_600_000 }, { role: "assistant", content: a, timestamp: t0 + i * 3_600_000 + 60_000 }] })),
+    };
+    const file = join(work, "gemini_vault_archive_20261201.json");
+    await writeFile(file, JSON.stringify(archive, null, 2));
+    await lib.bringToFront();
+    await lib.fill("#q", "");
+    await lib.click("#manage");
+    await lib.waitForSelector("#file", { state: "attached" });
+    await lib.waitForTimeout(300);
+    await c.page(lib, 1500, { label: "Settings → Import · gemini_vault_archive_20261201.json", addr: "ChatTrove · Library" });
+    await lib.setInputFiles("#file", file);
+    await lib.waitForFunction(() => /3 conversations imported/.test(document.querySelector("#status")?.textContent ?? ""));
+    await lib.evaluate(() => document.querySelector("#status").scrollIntoView({ block: "center" }));
+    await lib.waitForTimeout(300);
+    await c.page(lib, 2200, { label: "a Chatrove / Gemini Vault export is taken as it is", addr: "ChatTrove · Library", right: true });
+    await lib.click("#manage");
+    await lib.fill("#q", "event loop");
+    await lib.waitForFunction(() => document.querySelector("#results li .r-title, #results li")?.textContent.includes("Async tutorial"));
+    await lib.click("#results li");
+    await lib.waitForSelector("#detail .msg.hit");
+    await lib.waitForTimeout(300);
+    await c.page(lib, 3000, { label: "…and searchable next to everything else", addr: "ChatTrove · Library" });
+    c.done();
+  }
+
+  // ---- the overview and the looks (last: it adds more history) ----
+  if (wanted("looks")) {
+    const c = clip("looks");
+    await lib.bringToFront();
+    await lib.fill("#q", "");
+    await lib.click("#manage");
+    await lib.setInputFiles("#file", await bundleOf("more.ndjson", extras));
+    await lib.waitForFunction((n) => (document.querySelector("#status")?.textContent ?? "").includes(String(n)), extras.length);
+    await lib.reload();
+    await lib.waitForSelector("#detail .overview .topics button");
+    await lib.waitForTimeout(1200);
+    await c.page(lib, 2600, { label: "your history at a glance", addr: "ChatTrove · Library" });
+    await lib.click("#manage");
+    await lib.evaluate(() => document.querySelector("#lookAccent").scrollIntoView({ block: "center" }));
+    await lib.waitForTimeout(300);
+    await c.page(lib, 1500, { label: "Settings → Look", addr: "ChatTrove · Library", right: true });
+    const look = async (pick, label, ms = 1500) => {
+      await pick();
+      await lib.waitForTimeout(350);
+      await lib.click("#manage");
+      await lib.waitForSelector("#detail .overview .topics button");
+      await lib.waitForTimeout(500);
+      await c.page(lib, ms, { label, addr: "ChatTrove · Library" });
+      await lib.click("#manage");
+      await lib.waitForTimeout(200);
+    };
+    await look(() => lib.locator("#lookMode button").nth(2).click(), "dark");
+    await look(() => lib.click('#lookAccent [data-accent="ocean"]'), "dark · ocean");
+    await look(() => lib.click('#lookAccent [data-accent="forest"]'), "dark · forest");
+    await look(() => lib.locator("#lookMode button").nth(1).click(), "light · forest");
+    await look(() => lib.click('#lookAccent [data-accent="violet"]'), "light · violet", 2400);
+    c.done();
+  }
+
+  // ---- chattrove continue, in a terminal ----
+  if (wanted("continue")) {
+    const c = clip("continue");
+    const title = "~/code/api";
+    const cmd = "chattrove continue --last --in codex";
+    const P = ["p", "~/code/api $ "];
+    for (const n of [0, 9, 18, 25, 30, cmd.length]) await c.term(title, [P, ["w", cmd.slice(0, n)], ["cur"]], n === cmd.length ? 900 : 160, "yesterday: Claude Code · today: Codex");
+    const head = [P, ["w", cmd + "\n"], ["d", "Continuing “Add a rate limiter to limiter.js: 100 requests per minute per API key, sliding w…”\n(Claude Code) in Codex, in ~/code/api\n\n"]];
+    const note = [
+      ["a", "› "], ["", "I am picking up a conversation I had earlier with Claude Code (title: Add a rate limiter to\n  limiter.js: 100 requests per minute per API key, sliding w…, 2026-12-05). This is the hand-off note.\n"],
+      ["d", "  (ChatTrove · continues claude-code:demo0001-aaaa-bbbb-cccc-000000000001)\n  It was work in: ~/code/api\n\n  ## The whole conversation\n  Me: Add a rate limiter to limiter.js: 100 requests per minute per API key, sliding window.\n  Claude Code: A sliding-window log per key is the simplest correct choice here: …\n  Me: Keep it in memory, no Redis.\n  Claude Code: In memory it is: a Map from key to an array of timestamps, pruned on every call. …\n  …\n"],
+      ["", "  Before going on, restate in two or three sentences what has been settled and what is still open.\n\n"],
+    ];
+    await c.term(title, [...head, ...note, ["d", "  Working…"]], 2600, "Codex starts with the hand-off note as its first message");
+    await c.term(title, [...head, ...note,
+      ["g", "• "], ["w", "We settled on an in-memory sliding-window rate limiter in limiter.js: allow(key) will enforce\n  100 requests per minute per API key using a Map of timestamp arrays, with no Redis. Still open are\n  implementing timestamp pruning and testing that the 101st request is rejected; the hand-off doesn’t\n  confirm any code was completed.\n"]],
+      5200, "…and picks up where Claude Code stopped");
+    c.done();
+  }
+
+  // ---- an agent looking things up through the MCP server ----
+  if (wanted("mcp")) {
+    const c = clip("mcp");
+    const title = "a coding agent with the chattrove MCP server";
+    const ask = [["a", "> "], ["w", "Before we go on with limiter.js: what did I settle on for the rate limiter in my earlier\n  sessions? Look it up with the chattrove tools.\n\n"]];
+    const calls = [
+      [["g", "● "], ["", "chattrove · search_conversations"], ["d", '(query: "rate limiter")\n  └ 3 of 3 conversations match.\n\n']],
+      [["g", "● "], ["", "chattrove · get_conversation"], ["d", '(id: "codex:01a24eaf-27a7-71c2-b735-c2cabc858f34")\n  └ ↪ Add a rate limiter to limiter.js… · Codex · 2026-12-07\n\n']],
+      [["g", "● "], ["", "chattrove · get_conversation"], ["d", '(id: "claude-code:demo0001-aaaa-bbbb-cccc-000000000001")\n  └ Add a rate limiter to limiter.js… · Claude Code · 2026-12-05\n\n']],
+    ];
+    await c.term(title, [...ask, ["cur"]], 1800, "ask about work done in another tool");
+    for (let i = 1; i <= calls.length; i++) await c.term(title, [...ask, ...calls.slice(0, i).flat()], 1000, "the agent searches your conversations itself · read-only");
+    await c.term(title, [...ask, ...calls.flat(),
+      ["g", "● "], ["w", "You settled on an in-memory sliding-window log limiter in limiter.js with no Redis: allow(key)\n  permits 100 requests per minute per API key, backed by a Map from key to an array of timestamps\n  pruned on every call. Nothing was implemented yet — as of the last session allow was still a stub\n  returning true, so the pruning logic and the test that the 101st request is rejected remain open.\n"]],
+      5600, "tried in Claude Code and Codex · any MCP client can do this");
+    c.done();
+  }
+} finally {
+  server.close();
+  await context.close();
+}

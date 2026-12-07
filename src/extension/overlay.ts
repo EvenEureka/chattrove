@@ -45,7 +45,7 @@ function mount(url: string): Promise<string> {
 
     const previous = document.activeElement as HTMLElement | null;
     /** Writes text into the page's message box: the field the cursor was in, else the first one that looks like a chat box. */
-    const insert = (text: string): boolean => {
+    const insert = async (text: string): Promise<boolean> => {
       const editable = (e: Element | null): e is HTMLElement =>
         !!e && (e instanceof HTMLTextAreaElement || (e instanceof HTMLElement && e.isContentEditable)) && (e as HTMLElement).offsetParent !== null;
       let box: HTMLElement | null = editable(previous) ? previous : null;
@@ -72,10 +72,15 @@ function mount(url: string): Promise<string> {
       sel?.removeAllRanges();
       sel?.addRange(range);
       const data = new DataTransfer();
-      data.setData("text/plain", text);
-      box.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      const piece = before ? "\n\n" + text : text;
+      data.setData("text/plain", piece);
+      // dispatchEvent is false when the site's editor took the paste for itself. Several do the work a moment
+      // later (Claude, Gemini, Kimi), so the box is given time to grow before anything else is tried: typing
+      // the text in as well would put it there twice.
+      const taken = !box.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      for (let i = 0; i < (taken ? 10 : 2) && typed(box) <= before; i++) await new Promise((r) => setTimeout(r, 60));
       if (typed(box) > before) return true;
-      document.execCommand("insertText", false, text);
+      document.execCommand("insertText", false, piece);
       return typed(box) > before;
     };
     const toast = (message: string) => {
@@ -110,7 +115,7 @@ function mount(url: string): Promise<string> {
       } else if (e.data.chattrove === "close") close();
       else if (e.data.chattrove === "insert" && typeof e.data.text === "string") {
         close();
-        if (!insert(e.data.text)) toast(String(e.data.copied ?? ""));
+        void insert(e.data.text).then((done) => done || toast(String(e.data.copied ?? "")));
       }
     };
     const onKey = (e: KeyboardEvent) => {

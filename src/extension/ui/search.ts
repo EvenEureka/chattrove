@@ -1,4 +1,4 @@
-import { type Chains, chains, HANDOFF_TARGETS, handoffBrief } from "../../core/handoff.ts";
+import { type Chains, chains, HANDOFF_TARGETS, handoffBrief, lineage } from "../../core/handoff.ts";
 import { importText } from "../../core/importer.ts";
 import { buildIndex, fold, highlightRanges, parseQuery, search, type SearchIndex, type SearchResult } from "../../core/search.ts";
 import { type Conversation, type Source, SOURCE_LABEL, SOURCES, zeroCounts } from "../../core/types.ts";
@@ -205,8 +205,7 @@ function renderDetail(r: SearchResult | null): void {
       const b = el("button", undefined, SOURCE_LABEL[target.source]);
       b.type = "button";
       b.onclick = async () => {
-        const earlier = library.find((x) => x.id === links.from.get(c.id)?.[0])?.title;
-        const text = handoffBrief(c, { earlier });
+        const text = handoffBrief(c, { earlier: lineage(c, (id) => library.find((x) => x.id === id)) });
         await navigator.clipboard.writeText(text).catch(() => {});
         await chrome.storage.local.set({ handoff: { target: target.source, text, at: Date.now() } });
         await chrome.tabs.create({ url: await onSyncedOrigin(target.source, target.url) });

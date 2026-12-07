@@ -200,7 +200,12 @@ test("continue picks a conversation by id, by the start of an id, or by words; -
 
   // A session started from that note is linked back, and its own note names where it came from.
   const next = mk("codex", "dddd7777", "Port the parser, continued", [note + "carry on with the parser", "ok"], 700, "/work/parser");
-  assert.ok(noteFor([...all, next], next).includes("continuation of an earlier conversation: Port the parser"));
+  const third = mk("claude-code", "eeee8888", "Parser, third leg", [noteFor([...all, next], next) + "finish the tests", "ok"], 800, "/work/parser");
+  const n3 = noteFor([...all, next, third], third);
+  // The whole chain comes along, oldest first, each with what was first asked there.
+  assert.equal(n3.split("This is the hand-off note.").length, 2, "the earlier notes are not quoted inside this one");
+  assert.ok(n3.includes("[a hand-off note from an earlier conversation stood here; see above]\nfinish the tests"));
+  assert.ok(n3.includes("## Before this conversation (earlier ones it continued, oldest first)\n\n- Port the parser: port the parser to rust\n- Port the parser, continued: carry on with the parser"), n3.slice(0, 600));
 
   const viaTool = await tool("get_handoff", { conversation: "retry logic" }, async () => [...all, next]);
   assert.ok(!viaTool.isError);

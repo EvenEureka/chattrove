@@ -93,10 +93,10 @@ Claude 聊到一半额度用完，或者想换一家问问？`Alt+1…5` 在 Cha
 <td colspan="2" align="center"><sub><b>对话库页面。</b>不离开搜索就能读完整段对话。</sub></td>
 </tr>
 <tr>
-<td colspan="2"><img src="docs/assets/overview.png" alt="对话库概览"></td>
+<td colspan="2"><img src="docs/assets/looks.gif" alt="对话库概览，浅色、深色和几种主题色"></td>
 </tr>
 <tr>
-<td colspan="2" align="center"><sub><b>你的概览。</b> 总数、各家占比、最近 26 周的活跃图、标题高频词。全部在本机浏览器里计算。</sub></td>
+<td colspan="2" align="center"><sub><b>你的概览，你的配色。</b> 总数、各家占比、最近 26 周的活跃图、标题高频词；浅色或深色，五种主题色。全部在本机浏览器里计算。</sub></td>
 </tr>
 </table>
 
@@ -138,6 +138,10 @@ Claude 聊到一半额度用完，或者想换一家问问？`Alt+1…5` 在 Cha
 搜索技巧：多个词要求同时出现；加 `"引号"` 为精确短语；中文不需要分词；输入 ChatGPT 项目名可找到该项目下的对话；搜索框下方的彩色标签可以开关某个助手。
 
 对话库页面在没有打开对话时显示概览：对话和消息总数、各家占比、最近 26 周的活跃图、标题里反复出现的词。对话库 → 数据来源 → 外观 可以选浅色或深色，以及五种主题色。
+
+**导出 Markdown。** 打开的对话上有 **存为 Markdown**；对话库 → 数据来源 → **全部导出为 Markdown（.zip）** 把整个库写出来，每个助手一个文件夹。文件是带一小段头信息的普通 Markdown，放进 Obsidian、git 或别处都行。
+
+<p align="center"><img src="docs/assets/export.gif" width="820" alt="存为 Markdown 把一条对话写成笔记；导出全部生成一个 zip，每个助手一个文件夹"><br><sub><b>把对话变成文件。</b> 图中的笔记和 zip 清单就是扩展写出的文件。</sub></p>
 
 **按意思搜索**默认关闭：对话库 → 来源 → 打开。首次下载 118 MB 模型，之后全部在本地运行。
 
@@ -195,19 +199,36 @@ ssh -L 8765:127.0.0.1:8765 your-host
 | Claude Code ⇄ Codex | 在项目目录里 `chattrove continue --last --in codex`（或 `--in claude`） |
 | 任意对话 → 接了 MCP 服务的 AI 工具 | 让它接着做；它会调用 `get_handoff`，需要细节时用 `get_conversation` 读原文 |
 
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/handoff.gif" alt="搜到一条对话，按 Alt+2，Claude 里打开新对话，交接说明已写进输入框"></td>
+<td width="50%"><img src="docs/assets/insert.gif" alt="在聊天页面呼出面板，搜到以前的对话，按 Shift+Enter，要点写进输入框"></td>
+</tr>
+<tr>
+<td align="center"><sub><b>交给另一个助手。</b> <code>Alt + 2</code> 在 Claude 里开一个新对话，说明已经写好，由你按发送。</sub></td>
+<td align="center"><sub><b>加进正在聊的对话。</b> <code>Shift + Enter</code> 把以前那段对话作为背景写进输入框，不会替你发送。</sub></td>
+</tr>
+</table>
+
 ```bash
 chattrove continue --last --in codex      # 这个目录里最近的 Claude Code 会话，交给 Codex 继续
 chattrove continue "retry logic" --in claude
 chattrove continue "kalman gain"          # 只打印交接说明，贴到哪里都行
 ```
 
-交接说明在本机按规则生成：最初的请求、之后每个请求各一行、最后几条消息的原文，并要求新助手先复述已定下来的内容再继续。生成过程不调用任何模型，也不会替你发送。网页对话之后无法回查原文；接了 MCP 服务的编程 agent 可以。
+<p align="center"><img src="docs/assets/continue.gif" width="820" alt="chattrove continue --last --in codex 带着交接说明启动 Codex，Codex 复述了 Claude Code 定下的内容"><br><sub><b>昨天 Claude Code，今天 Codex。</b> 按一次真实运行重绘：这条命令带着这份说明启动了 Codex 0.160，这是 Codex 的回答。</sub></p>
 
-每份说明带一行标记，写明它接续的是哪条对话。新对话同步进来后，对话库会显示对话链：**接续自** 和 **后续对话**，跨助手。
+交接说明在本机按规则生成：最初的请求、之后每个请求连同对应回答的第一句、最后几条消息的原文，并要求新助手先复述已定下来的内容再继续。短对话整段带过去。生成过程不调用任何模型，也不会替你发送。网页对话之后无法回查原文；接了 MCP 服务的编程 agent 可以。
+
+每份说明带一行标记，写明它接续的是哪条对话。新对话同步进来后，对话库会显示对话链：**接续自** 和 **后续对话**，跨助手。第三段接力的说明里带着整条链：更早的每段对话，从最早开始，各附上当时最初的请求。
+
+<p align="center"><img src="docs/assets/chain.gif" width="820" alt="对话库里，Codex 会话显示它接续的 Claude Code 会话，后者也指向前者"><br><sub><b>对话库里的接力链。</b> 每段会话都连着前一段和后一段。</sub></p>
 
 ## 🤖 把聊天历史交给你的 AI 工具（MCP）
 
 `chattrove mcp` 是一个 [Model Context Protocol](https://modelcontextprotocol.io) 服务。连接它的 AI 工具会得到四个工具：`search_conversations`、`get_conversation`、`list_recent_conversations`、`get_handoff`（一份交接说明，用来在该工具里接着做）。四个工具都只读本机文件，并且声明为只读，客户端可以不必每次询问。
+
+<p align="center"><img src="docs/assets/mcp.gif" width="820" alt="问编程 agent 之前的会话里定了什么；它调用 search_conversations 和 get_conversation 后回答"><br><sub><b>agent 自己去查。</b> 按 Claude Code 里的一次真实运行重绘：问题、它发起的调用、它的回答。</sub></p>
 
 Claude Code：
 
@@ -284,6 +305,8 @@ npm run e2e
 2. 在 ChatTrove 里：对话库 → 数据来源 → **导入文件…**，选那个 `.json`。
 
 对话、消息、日期和 Canvas 文档都会带过来。它的 AI 标签和摘要不在存档里，带不过来。
+
+<p align="center"><img src="docs/assets/import.gif" width="820" alt="在对话库里导入 Gemini Vault 存档：导入 3 个对话，随后能搜到"><br><sub><b>原样导入。</b> 选中存档，里面的对话就和其他对话一起可搜。</sub></p>
 
 以下对比依据两个项目 2026 年 12 月的 README：
 

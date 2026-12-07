@@ -93,10 +93,10 @@ No account, no server, no analytics. The library lives in your browser profile a
 <td colspan="2" align="center"><sub><b>The Library page.</b> Read a whole conversation without leaving the search.</sub></td>
 </tr>
 <tr>
-<td colspan="2"><img src="docs/assets/overview.png" alt="The Library overview: totals, share per assistant, a 26-week activity map and recurring title words"></td>
+<td colspan="2"><img src="docs/assets/looks.gif" alt="The Library overview in light and dark and in several accent colours: totals, share per assistant, a 26-week activity map and recurring title words"></td>
 </tr>
 <tr>
-<td colspan="2" align="center"><sub><b>Your overview.</b> Totals, share per assistant, 26 weeks of activity, recurring title words. Computed in your browser.</sub></td>
+<td colspan="2" align="center"><sub><b>Your overview, in your colours.</b> Totals, share per assistant, 26 weeks of activity, recurring title words; light or dark, five accents. Computed in your browser.</sub></td>
 </tr>
 </table>
 
@@ -138,6 +138,10 @@ That is all. Keep your AI tabs open once and the history syncs by itself: a few 
 Search tips: every word must appear; put a phrase in `"quotes"`; Chinese needs no word segmentation; a ChatGPT project's name finds its conversations; the coloured labels under the search box switch assistants on and off.
 
 The Library page shows an overview while no conversation is open: how many conversations and messages you have, where they happened, a 26-week activity map and the words that recur in your titles. Library → Sources → Appearance sets light or dark and one of five colours.
+
+**Markdown export.** An open conversation has **Save as Markdown**; Library → Sources → **Export all as Markdown (.zip)** writes the whole library, one folder per assistant. The notes are plain Markdown with a small header, for Obsidian, git or anything else.
+
+<p align="center"><img src="docs/assets/export.gif" width="820" alt="Save as Markdown writes one conversation as a Markdown note; Export all writes a zip with one folder per assistant"><br><sub><b>Your conversations as files.</b> The note and the zip listing shown are the files the extension wrote.</sub></p>
 
 **Search by meaning** is off until you ask for it: Library → Sources → turn it on. A 118 MB model downloads once, then everything runs locally.
 
@@ -195,19 +199,36 @@ A conversation that stalled in one assistant can carry on in another, with what 
 | Claude Code ⇄ Codex | `chattrove continue --last --in codex` (or `--in claude`) in the project directory |
 | Anything → an AI tool that has the MCP server | Ask it to continue; it calls `get_handoff` and can read the original with `get_conversation` |
 
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/handoff.gif" alt="Find a conversation, press Alt+2, and a new chat opens in Claude with the hand-off note in the message box"></td>
+<td width="50%"><img src="docs/assets/insert.gif" alt="Open the panel in a chat, find an earlier conversation, press Shift+Enter, and its essentials are written into the message box"></td>
+</tr>
+<tr>
+<td align="center"><sub><b>To another assistant.</b> <code>Alt + 2</code> opens a new chat in Claude with the note written in. You press send.</sub></td>
+<td align="center"><sub><b>Into the chat you are in.</b> <code>Shift + Enter</code> adds the earlier conversation as background. Nothing is sent.</sub></td>
+</tr>
+</table>
+
 ```bash
 chattrove continue --last --in codex      # the latest Claude Code session here, carried on in Codex
 chattrove continue "retry logic" --in claude
 chattrove continue "kalman gain"          # print the note, to paste or pipe anywhere
 ```
 
-The note is put together by rule on your machine: the first request, your later requests one line each, the last messages word for word, and a request that the new assistant restate what is settled before going on. Nothing is sent anywhere to summarise it, and nothing is sent for you. A web chat cannot look things up later; a coding agent with the MCP server can.
+<p align="center"><img src="docs/assets/continue.gif" width="820" alt="chattrove continue --last --in codex starts Codex with the hand-off note, and Codex restates what Claude Code had settled"><br><sub><b>Claude Code yesterday, Codex today.</b> Drawn from a real run: the command started Codex 0.160 with this note, and this is what Codex answered.</sub></p>
 
-Each note carries one line naming the conversation it continues. When the new conversation is synced, the Library shows the chain: **Continues** and **Continued in**, across assistants.
+The note is put together by rule on your machine: the first request, each later request with the sentence its reply opened on, the last messages word for word, and a request that the new assistant restate what is settled before going on. A short conversation goes over whole. Nothing is sent anywhere to summarise it, and nothing is sent for you. A web chat cannot look things up later; a coding agent with the MCP server can.
+
+Each note carries one line naming the conversation it continues. When the new conversation is synced, the Library shows the chain: **Continues** and **Continued in**, across assistants. A third leg gets the whole chain in its note: every earlier conversation, oldest first, with what was first asked there.
+
+<p align="center"><img src="docs/assets/chain.gif" width="820" alt="In the Library, a Codex session shows the Claude Code session it continues, and that one links forward"><br><sub><b>The chain, in the Library.</b> Each session links to the one before and the one after.</sub></p>
 
 ## 🤖 Give your AI tools your chat history (MCP)
 
 `chattrove mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. An AI tool that connects to it gets four tools: `search_conversations`, `get_conversation`, `list_recent_conversations` and `get_handoff` (a hand-off note for carrying a conversation on in that tool). All four only read local files and are declared read-only, so a client can run them without asking each time.
+
+<p align="center"><img src="docs/assets/mcp.gif" width="820" alt="A coding agent is asked what was settled in earlier sessions; it calls search_conversations and get_conversation and answers"><br><sub><b>An agent looking things up itself.</b> Drawn from a real run in Claude Code: the question, the calls it made, its answer.</sub></p>
 
 Claude Code:
 
@@ -284,6 +305,8 @@ npm run e2e
 2. In ChatTrove: Library → Sources → **Import file…** and pick the `.json`.
 
 Conversations, messages, dates and canvas documents come across. Its AI tags and summaries are not in that archive and do not.
+
+<p align="center"><img src="docs/assets/import.gif" width="820" alt="Importing a Gemini Vault archive in the Library: three conversations imported, then found by search"><br><sub><b>Import as it is.</b> Pick the archive, and its conversations are searchable next to everything else.</sub></p>
 
 As of December 2026, from each project's README:
 

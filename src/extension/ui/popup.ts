@@ -1,4 +1,4 @@
-import { continuedFrom, HANDOFF_TARGETS, handoffBrief } from "../../core/handoff.ts";
+import { continuedFrom, HANDOFF_TARGETS, handoffBrief, lineage } from "../../core/handoff.ts";
 import { fold, highlightRanges, parseQuery } from "../../core/search.ts";
 import { type Conversation, type Source, SOURCE_LABEL, SOURCES, zeroCounts } from "../../core/types.ts";
 import { getConversations } from "../db.ts";
@@ -338,19 +338,24 @@ async function continueIn(i: number, target: Source): Promise<void> {
     statusEl.textContent = t("handoffEmpty");
     return;
   }
-  const text = handoffBrief(conv, { earlier: await earlierTitle(conv) });
+  const text = handoffBrief(conv, { earlier: await earlierOf(conv) });
   await navigator.clipboard.writeText(text).catch(() => {});
   await chrome.storage.local.set({ handoff: { target, text, at: Date.now() } });
   await chrome.tabs.create({ url: await onSyncedOrigin(target, to.url) });
   closeSelf();
 }
 
-/** Title of the conversation this one was itself handed on from, for the note. */
-async function earlierTitle(conv: Conversation): Promise<string | undefined> {
-  const [prev] = continuedFrom(conv);
-  if (!prev) return undefined;
-  const [c] = await getConversations([prev]);
-  return c?.title;
+/** The hand-offs behind this conversation, for the note. The chain is walked a link at a time, as the popup holds no library. */
+async function earlierOf(conv: Conversation): Promise<{ title: string; asked: string }[]> {
+  const known = new Map<string, Conversation>();
+  let at: Conversation | undefined = conv;
+  for (let hop = 0; at && hop < 5; hop++) {
+    const ids = continuedFrom(at);
+    const found = ids.length ? await getConversations(ids) : [];
+    for (const c of found) known.set(c.id, c);
+    at = found[0];
+  }
+  return lineage(conv, (id) => known.get(id));
 }
 
 /** Adds the essentials of this conversation to the chat on the page under the panel, as background. Not sent. */

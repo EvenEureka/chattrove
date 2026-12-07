@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0 (2026-12-06)
+
+Every feature added since 1.0 tried for real, with what that turned up fixed, and a clip of each in the README.
+
+- Fixed: on Claude, Gemini and Kimi a hand-off note or background note was written into the message box twice. Their editors take a paste and write it a moment later, and the fallback typed it in again meanwhile. Found by running the insert on the real sites; now the text lands once on ChatGPT, Claude, Gemini, DeepSeek and Kimi (checked on each, the box cleared afterwards, nothing sent). A browser test covers it.
+- The note says more: each later request comes with the sentence its reply opened on, the nearest a rule gets to "what was decided".
+- The whole chain goes along: a third leg's note lists every earlier conversation, oldest first, with what was first asked there, and earlier notes are no longer quoted inside later ones.
+- A session started from a note is titled after the work it carries on ("↪ Rate limiter for the API"), not after the note's first line.
+- For a web chat, the note calls its project a project, not a working directory.
+- `chattrove continue --in codex` checked for real: it started Codex 0.160 in the project directory with the note, Codex restated what Claude Code had settled, and the new session was recognised as continuing the old one. A third leg in Claude Code got both earlier sessions in its note.
+- `chattrove continue --in claude` starts Claude Code with the note; in a directory Claude Code has not seen it first asks whether you trust the folder, as it does for any start there. The note itself was checked with `claude -p`.
+- README: a clip for each of hand-off to another assistant, add to this chat, `chattrove continue`, the chain, MCP lookup, Markdown export, Chatrove import, overview and looks. The browser clips are recordings of the built extension on demo data (`scripts/demo-features.mjs`); the two terminal clips are drawn from the text of real runs.
+- Still not checked: the `Alt+Shift+F` key press in an installed Chrome (the panel is opened through the same code in tests), and the Chinese interface layout.
+
 ## 1.2.0 (2026-12-06)
 
 Hand a conversation on from one assistant to another, with what came before.

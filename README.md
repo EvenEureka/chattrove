@@ -56,7 +56,7 @@ So you open ChatGPT and scroll. Then Claude. Then Gemini, DeepSeek, Kimi. Each h
 The original conversation opens scrolled to the message that matched, highlighted. It works on pages that only render what is on screen, by walking the conversation until the message appears.
 
 ### 🔁 Carry a chat to another AI
-`Alt+1…5` opens a new chat in ChatGPT, Claude, Gemini, DeepSeek or Kimi with the conversation you found written into the message box. You press send.
+Claude ran out of room, or you want a second opinion? `Alt+1…5` opens a new chat in ChatGPT, Claude, Gemini, DeepSeek or Kimi with a hand-off note in the message box: what you asked at the start, what you asked along the way, and the last exchanges word for word. `Shift+Enter` adds the same essentials to the chat you are already in. `chattrove continue` does it between Claude Code and Codex. You press send.
 
 </td>
 <td width="50%" valign="top">
@@ -131,7 +131,8 @@ That is all. Keep your AI tabs open once and the history syncs by itself: a few 
 | `Esc` | Close it |
 | `Enter` | Go to the original conversation, at the matching message. For a coding session, copy its resume command |
 | `Ctrl/⌘ + Enter` | Read the conversation in the Library page |
-| `Alt + 1…5` | Continue it in ChatGPT / Claude / Gemini / DeepSeek / Kimi |
+| `Alt + 1…5` | Continue it in ChatGPT / Claude / Gemini / DeepSeek / Kimi, starting from a hand-off note |
+| `Shift + Enter` | Add its essentials, as background, to the message box of the page you are on (any site) |
 | `↑` `↓` | Move through results |
 
 Search tips: every word must appear; put a phrase in `"quotes"`; Chinese needs no word segmentation; a ChatGPT project's name finds its conversations; the coloured labels under the search box switch assistants on and off.
@@ -183,9 +184,30 @@ It prints an address and a token; enter both in Library → Sources → Local se
 ssh -L 8765:127.0.0.1:8765 your-host
 ```
 
+## 🔁 Hand a conversation on
+
+A conversation that stalled in one assistant can carry on in another, with what came before.
+
+| From → to | How |
+|---|---|
+| Any stored conversation → a new chat in ChatGPT, Claude, Gemini, DeepSeek, Kimi | Find it, `Alt + 1…5` |
+| Any stored conversation → the chat you are in now, on any site | Open the panel there, find it, `Shift + Enter` |
+| Claude Code ⇄ Codex | `chattrove continue --last --in codex` (or `--in claude`) in the project directory |
+| Anything → an AI tool that has the MCP server | Ask it to continue; it calls `get_handoff` and can read the original with `get_conversation` |
+
+```bash
+chattrove continue --last --in codex      # the latest Claude Code session here, carried on in Codex
+chattrove continue "retry logic" --in claude
+chattrove continue "kalman gain"          # print the note, to paste or pipe anywhere
+```
+
+The note is put together by rule on your machine: the first request, your later requests one line each, the last messages word for word, and a request that the new assistant restate what is settled before going on. Nothing is sent anywhere to summarise it, and nothing is sent for you. A web chat cannot look things up later; a coding agent with the MCP server can.
+
+Each note carries one line naming the conversation it continues. When the new conversation is synced, the Library shows the chain: **Continues** and **Continued in**, across assistants.
+
 ## 🤖 Give your AI tools your chat history (MCP)
 
-`chattrove mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. An AI tool that connects to it gets three tools: `search_conversations`, `get_conversation` and `list_recent_conversations`. It reads local files only.
+`chattrove mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. An AI tool that connects to it gets four tools: `search_conversations`, `get_conversation`, `list_recent_conversations` and `get_handoff` (a hand-off note for carrying a conversation on in that tool). All four only read local files and are declared read-only, so a client can run them without asking each time.
 
 Claude Code:
 
@@ -193,7 +215,13 @@ Claude Code:
 claude mcp add chattrove -- node /path/to/chattrove.mjs mcp
 ```
 
-Cursor, Codex and other clients that take a JSON entry:
+Codex:
+
+```bash
+codex mcp add chattrove -- node /path/to/chattrove.mjs mcp
+```
+
+Cursor and other clients that take a JSON entry:
 
 ```json
 { "mcpServers": { "chattrove": { "command": "node", "args": ["/path/to/chattrove.mjs", "mcp"] } } }

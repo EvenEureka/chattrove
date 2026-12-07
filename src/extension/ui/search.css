@@ -347,3 +347,10 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; pad
 .md pre[data-lang]::before { content: attr(data-lang); position: absolute; top: 5px; right: 10px; font-size: 10.5px; color: var(--faint); text-transform: uppercase; letter-spacing: 0.05em; }
 .md a { color: var(--accent); }
 .msg.hit.assistant .body.md code, .msg.hit.assistant .body.md pre { background: var(--surface); }
+
+/* ---------- hand-off chain ---------- */
+.chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+.chain-label { font-weight: 600; }
+.chain-link { display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px 3px 4px; border-radius: 999px; font-size: 12.5px; max-width: 320px; }
+.chain-link .tile { width: 20px; height: 20px; border-radius: 50%; }
+.chain-link span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

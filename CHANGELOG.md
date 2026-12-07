@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0 (2026-12-06)
+
+Hand a conversation on from one assistant to another, with what came before.
+
+- Hand-off note in place of the whole transcript: the first request, later requests one line each, the last messages word for word, and a request to restate what is settled before going on. Built by rule on your machine. `Alt+1…5` now writes this note.
+- `Shift+Enter` in the panel adds a conversation's essentials, as background, to the message box of the page under the panel: the field the cursor was in, on any site. With no message box, the note is on the clipboard and the page says so.
+- `chattrove continue (ID | WORDS | --last) [--in codex|claude]`: print the note, or start Codex or Claude Code with it in the directory the work was in.
+- MCP: a fourth tool, `get_handoff`; all tools are declared read-only. Checked for real in Codex (`codex exec` listed conversations and fetched a hand-off note) as well as in Claude Code. Before the read-only declaration Codex refused the calls in non-interactive mode.
+- Chain: a conversation started from a note is shown as **Continues** / **Continued in** in the Library, and `continues:` in the MCP listings.
+- Not checked: `--in codex` / `--in claude` starting the interactive tools (the note and the lookup are tested; the launch itself is a plain process start), and `Shift+Enter` on the real chat sites (tested on a text box and through the same paste path that `Alt+1…5` uses, which was verified on all five sites).
+
 ## 1.1.0 (2026-12-06)
 
 - Answers are shown formatted in the Library and in the preview: headings, lists, quotes, code blocks with their language, bold, italics, inline code and links. Built as elements with text set as text, so nothing in a message runs as markup. LaTeX is shown as written, not rendered.

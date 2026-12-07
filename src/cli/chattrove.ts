@@ -4,6 +4,7 @@
  * on this machine (Claude Code and Codex).
  */
 import { readFileSync } from "node:fs";
+import { continueMain } from "./continue.ts";
 import { mcpMain } from "./mcp.ts";
 import { packMain } from "./pack.ts";
 import { searchMain } from "./search.ts";
@@ -22,6 +23,7 @@ function version(): string {
 const HELP = `chattrove: find past conversations with AI assistants
 
   chattrove search WORDS…   search conversations on this machine, print how to get back to each
+  chattrove continue …      hand a conversation on to Codex or Claude Code (or print the hand-off note)
   chattrove serve           link with the browser extension (coding sessions in, web chats out)
   chattrove mcp             MCP server: lets an AI tool search and read your past conversations
   chattrove pack            write a bundle file to import into the extension by hand
@@ -29,7 +31,7 @@ const HELP = `chattrove: find past conversations with AI assistants
 Add --help to a command for its options.`;
 
 const [cmd, ...rest] = process.argv.slice(2);
-const commands: Record<string, (argv: string[]) => Promise<void>> = { pack: packMain, search: searchMain, serve: serveMain, mcp: (argv) => mcpMain(argv, version()) };
+const commands: Record<string, (argv: string[]) => Promise<void>> = { continue: continueMain, pack: packMain, search: searchMain, serve: serveMain, mcp: (argv) => mcpMain(argv, version()) };
 try {
   // "chattrove --out x" still packs, as the first version did.
   if (cmd === undefined || cmd === "-h" || cmd === "--help" || cmd === "help") console.log(HELP);

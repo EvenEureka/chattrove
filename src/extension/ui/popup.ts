@@ -1,4 +1,4 @@
-import { HANDOFF_TARGETS, handoffPrompt } from "../../core/handoff.ts";
+import { continuedFrom, HANDOFF_TARGETS, handoffBrief } from "../../core/handoff.ts";
 import { fold, highlightRanges, parseQuery } from "../../core/search.ts";
 import { type Conversation, type Source, SOURCE_LABEL, SOURCES, zeroCounts } from "../../core/types.ts";
 import { getConversations } from "../db.ts";
@@ -338,11 +338,33 @@ async function continueIn(i: number, target: Source): Promise<void> {
     statusEl.textContent = t("handoffEmpty");
     return;
   }
-  const text = handoffPrompt(conv);
+  const text = handoffBrief(conv, { earlier: await earlierTitle(conv) });
   await navigator.clipboard.writeText(text).catch(() => {});
   await chrome.storage.local.set({ handoff: { target, text, at: Date.now() } });
   await chrome.tabs.create({ url: await onSyncedOrigin(target, to.url) });
   closeSelf();
+}
+
+/** Title of the conversation this one was itself handed on from, for the note. */
+async function earlierTitle(conv: Conversation): Promise<string | undefined> {
+  const [prev] = continuedFrom(conv);
+  if (!prev) return undefined;
+  const [c] = await getConversations([prev]);
+  return c?.title;
+}
+
+/** Adds the essentials of this conversation to the chat on the page under the panel, as background. Not sent. */
+async function insertHere(i: number): Promise<void> {
+  const h = hits[i];
+  if (!h || !framed) return;
+  const [conv] = await getConversations([h.id]);
+  if (!conv || conv.messages.length === 0) {
+    statusEl.textContent = t("handoffEmpty");
+    return;
+  }
+  const text = handoffBrief(conv, { mode: "background", maxChars: 8000 });
+  await navigator.clipboard.writeText(text).catch(() => {});
+  window.parent.postMessage({ chattrove: "insert", text, copied: t("insertCopied") }, "*");
 }
 
 // ---------- status line ----------
@@ -408,6 +430,9 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "ArrowUp") {
     e.preventDefault();
     move(-1);
+  } else if (e.key === "Enter" && e.shiftKey && framed) {
+    e.preventDefault();
+    void insertHere(selected);
   } else if (e.key === "Enter") {
     e.preventDefault();
     void open(selected, e.metaKey || e.ctrlKey);
@@ -422,6 +447,7 @@ void admitted().then((ok) => {
   document.documentElement.classList.remove("pending");
   if (framed) {
     $("esc").hidden = false;
+    $("keys").children[1]?.after(keyHint(["⇧", "↵"], t("keyInsert")));
     window.parent.postMessage({ chattrove: "ready" }, "*");
     q.focus();
   }

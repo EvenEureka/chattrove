@@ -7,6 +7,8 @@ import { createInterface } from "node:readline";
 import { buildIndex, search } from "../core/search.ts";
 import { type Conversation, type Source, SOURCE_LABEL, SOURCES } from "../core/types.ts";
 import { cachedEverything, defaultLibrary, type EverythingOptions } from "./library.ts";
+import { continuedFrom } from "../core/handoff.ts";
+import { noteFor, pick } from "./continue.ts";
 import { resumeCommand } from "./search.ts";
 import { defaultCache, defaultDirs, SESSION_FLAGS, sessionFlag } from "./sessions.ts";
 
@@ -42,6 +44,21 @@ const TOOLS = [
     },
   },
   {
+    name: "get_handoff",
+    description:
+      "Get a hand-off note for one past conversation, to carry it on here: what the user asked for at the start, what they asked for along the way, and the last exchanges word for word. " +
+      "Use it when the user wants to continue, in this session, work or a discussion they had with another assistant (\"pick up where I left off with Claude\"). " +
+      "Then restate what is settled and what is open before acting.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        conversation: { type: "string", description: "A conversation id, or words that identify it (the best search match is used)." },
+        max_chars: { type: "integer", minimum: 2000, description: "Upper bound on the note. Default 12000." },
+      },
+      required: ["conversation"],
+    },
+  },
+  {
     name: "list_recent_conversations",
     description: "List the user's most recent conversations with AI assistants, newest first.",
     inputSchema: {
@@ -63,7 +80,7 @@ function where(c: Conversation): string {
 }
 
 function headline(c: Conversation): string {
-  return `[${SOURCE_LABEL[c.source]}] ${c.title || "(untitled)"} · ${day(c.updatedAt)}${c.project ? ` · ${c.project}` : ""}\n   id: ${c.id}${where(c) ? `\n   ${where(c)}` : ""}`;
+  return `[${SOURCE_LABEL[c.source]}] ${c.title || "(untitled)"} · ${day(c.updatedAt)}${c.project ? ` · ${c.project}` : ""}\n   id: ${c.id}${where(c) ? `\n   ${where(c)}` : ""}${continuedFrom(c).length ? `\n   continues: ${continuedFrom(c).join(", ")}` : ""}`;
 }
 
 function sourcesOf(v: unknown): Source[] | undefined {
@@ -100,6 +117,13 @@ export async function callTool(name: string, args: Record<string, unknown>, load
     const c = all.find((x) => x.id === args.id);
     if (!c) return { text: `No conversation has the id ${String(args.id)}.`, isError: true };
     return { text: fullText(c, Math.max(1000, Number(args.max_chars) || 20_000)) };
+  }
+  if (name === "get_handoff") {
+    const what = String(args.conversation ?? "").trim();
+    if (!what) return { text: "conversation is empty", isError: true };
+    const c = pick(all, what);
+    if (!c) return { text: `Nothing matches: ${what}`, isError: true };
+    return { text: noteFor(all, c, Math.max(2000, Number(args.max_chars) || 12_000)) };
   }
   if (name === "list_recent_conversations") {
     const sources = sourcesOf(args.sources);
@@ -139,7 +163,8 @@ export async function handle(msg: Request, load: Loader, version: string): Promi
     case "ping":
       return reply({});
     case "tools/list":
-      return reply({ tools: TOOLS });
+      // Every tool only reads local files, and says so: a client can then run them without asking each time.
+      return reply({ tools: TOOLS.map((t) => ({ ...t, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } })) });
     case "tools/call": {
       try {
         const out = await callTool(String(msg.params?.name), msg.params?.arguments ?? {}, load);

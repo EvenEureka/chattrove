@@ -1,4 +1,4 @@
-import { HANDOFF_TARGETS, handoffPrompt } from "../../core/handoff.ts";
+import { type Chains, chains, HANDOFF_TARGETS, handoffBrief } from "../../core/handoff.ts";
 import { importText } from "../../core/importer.ts";
 import { buildIndex, fold, highlightRanges, parseQuery, search, type SearchIndex, type SearchResult } from "../../core/search.ts";
 import { type Conversation, type Source, SOURCE_LABEL, SOURCES, zeroCounts } from "../../core/types.ts";
@@ -28,6 +28,7 @@ let enabled = new Set<Source>(SOURCES);
 let results: SearchResult[] = [];
 let selected = -1;
 let library: Conversation[] = [];
+let links: Chains = { from: new Map(), to: new Map() };
 
 applyLook();
 
@@ -36,6 +37,7 @@ applyLook();
 async function reload(): Promise<void> {
   const all = await allConversations();
   library = all;
+  links = chains(all);
   counts = zeroCounts();
   for (const c of all) counts[c.source]++;
   index = buildIndex(all);
@@ -203,7 +205,8 @@ function renderDetail(r: SearchResult | null): void {
       const b = el("button", undefined, SOURCE_LABEL[target.source]);
       b.type = "button";
       b.onclick = async () => {
-        const text = handoffPrompt(c);
+        const earlier = library.find((x) => x.id === links.from.get(c.id)?.[0])?.title;
+        const text = handoffBrief(c, { earlier });
         await navigator.clipboard.writeText(text).catch(() => {});
         await chrome.storage.local.set({ handoff: { target: target.source, text, at: Date.now() } });
         await chrome.tabs.create({ url: await onSyncedOrigin(target.source, target.url) });
@@ -213,6 +216,22 @@ function renderDetail(r: SearchResult | null): void {
     meta.append(wrap);
   }
   headEl.append(meta);
+  // Where this conversation came from and where it went on, when it was handed between assistants.
+  for (const [label, ids] of [[t("chainFrom"), links.from.get(c.id)], [t("chainTo"), links.to.get(c.id)]] as [string, string[] | undefined][]) {
+    const known = (ids ?? []).map((id) => library.find((x) => x.id === id)).filter((x): x is Conversation => !!x);
+    if (!known.length) continue;
+    const row = el("div", "chain");
+    row.append(el("span", "chain-label", label));
+    for (const other of known) {
+      const b = el("button", "chain-link");
+      b.type = "button";
+      b.dataset.source = other.source;
+      b.append(tile(other.source), el("span", undefined, other.title || "(untitled)"));
+      b.onclick = () => openById(other.id);
+      row.append(b);
+    }
+    headEl.append(row);
+  }
   detailEl.append(headEl, thread);
 
   let target: HTMLElement | null = null;
@@ -257,6 +276,27 @@ function renderDetail(r: SearchResult | null): void {
   } else {
     detailEl.scrollTop = 0;
   }
+}
+
+/** Shows a conversation whether or not the current search lists it. */
+function openById(id: string): void {
+  let i = results.findIndex((r) => r.conversation.id === id);
+  if (i < 0) {
+    q.value = "";
+    enabled = new Set(SOURCES);
+    renderChips();
+    results = search(index, "", { sources: [...enabled], limit: 100 });
+    i = results.findIndex((r) => r.conversation.id === id);
+    if (i < 0) {
+      const c = library.find((x) => x.id === id);
+      if (!c) return;
+      results.unshift({ conversation: c, score: 0, snippet: null, matchedMessages: 0 });
+      i = 0;
+    }
+    selected = -1;
+    renderResults();
+  }
+  select(i);
 }
 
 // ---------- export ----------

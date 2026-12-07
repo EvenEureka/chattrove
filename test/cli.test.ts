@@ -115,7 +115,7 @@ test("MCP: an AI tool can search every assistant's conversations and read one", 
     assert.equal(await handle({ jsonrpc: "2.0", method: "notifications/initialized" }, load, "9.9.9"), null);
 
     const tools = (await rpc(2, "tools/list")).result.tools;
-    assert.deepEqual(tools.map((x: any) => x.name), ["search_conversations", "get_conversation", "list_recent_conversations"]);
+    assert.deepEqual(tools.map((x: any) => x.name), ["search_conversations", "get_conversation", "get_handoff", "list_recent_conversations"]);
     for (const tool of tools) assert.equal(tool.inputSchema.type, "object");
 
     // A web chat shared by the extension and a local coding session are searched together.
@@ -163,4 +163,50 @@ test("serve stores web conversations the extension shares, and refuses them when
     off.close();
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+// ---------- continue / hand-off ----------
+import { latest, noteFor, pick } from "../src/cli/continue.ts";
+import { handoffMark } from "../src/core/handoff.ts";
+import { callTool as tool } from "../src/cli/mcp.ts";
+import type { Conversation as Conv } from "../src/core/types.ts";
+
+const mk = (source: Conv["source"], id: string, title: string, texts: string[], at: number, project?: string): Conv => ({
+  id: `${source}:${id}`, source, nativeId: id, title, createdAt: at, updatedAt: at, ...(project ? { project } : {}),
+  messages: texts.map((text, i) => ({ role: i % 2 ? "assistant" : "user", text })),
+});
+
+test("continue picks a conversation by id, by the start of an id, or by words; --last prefers this directory and the other tool", async () => {
+  const all = [
+    mk("claude-code", "aaaa1111-2222", "Port the parser", ["port the parser to rust", "started on lexer.rs"], 300, "/work/parser"),
+    mk("codex", "bbbb3333-4444", "Retry logic", ["review the retry logic", "the backoff never resets"], 400, "/work/client"),
+    mk("claude-code", "cccc5555-6666", "Docs pass", ["tidy the docs", "done"], 500, "/work/other"),
+    mk("chatgpt", "g1", "Kalman intuition", ["explain the kalman gain", "a trust dial"], 600),
+  ];
+  assert.equal(pick(all, "codex:bbbb3333-4444")?.title, "Retry logic");
+  assert.equal(pick(all, "aaaa1111")?.title, "Port the parser");
+  assert.equal(pick(all, "kalman gain")?.title, "Kalman intuition");
+  assert.equal(pick(all, "zzzz nothing"), null);
+  assert.equal(latest(all, "/work/parser")?.title, "Port the parser");
+  assert.equal(latest(all, "/nowhere")?.title, "Docs pass");
+  // Taking over in Codex: its own sessions are not what is being continued.
+  assert.equal(latest(all, "/work/client", "codex")?.title, "Docs pass");
+  assert.equal(latest([all[3]], "/x"), null);
+
+  const note = noteFor(all, all[0]);
+  assert.ok(note.includes(handoffMark("claude-code:aaaa1111-2222")));
+  assert.ok(note.includes("It was work in: /work/parser"));
+  assert.ok(note.includes("get_conversation with id claude-code:aaaa1111-2222"));
+
+  // A session started from that note is linked back, and its own note names where it came from.
+  const next = mk("codex", "dddd7777", "Port the parser, continued", [note + "carry on with the parser", "ok"], 700, "/work/parser");
+  assert.ok(noteFor([...all, next], next).includes("continuation of an earlier conversation: Port the parser"));
+
+  const viaTool = await tool("get_handoff", { conversation: "retry logic" }, async () => [...all, next]);
+  assert.ok(!viaTool.isError);
+  assert.ok(viaTool.text.includes("(ChatTrove · continues codex:bbbb3333-4444)"));
+  assert.ok(viaTool.text.includes("Me: review the retry logic"));
+  const listed = await tool("list_recent_conversations", { limit: 1 }, async () => [...all, next]);
+  assert.ok(listed.text.includes("continues: claude-code:aaaa1111-2222"));
+  assert.ok((await tool("get_handoff", { conversation: "qqqq" }, async () => all)).isError);
 });

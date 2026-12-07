@@ -44,6 +44,49 @@ function mount(url: string): Promise<string> {
     root.append(style, wrap);
 
     const previous = document.activeElement as HTMLElement | null;
+    /** Writes text into the page's message box: the field the cursor was in, else the first one that looks like a chat box. */
+    const insert = (text: string): boolean => {
+      const editable = (e: Element | null): e is HTMLElement =>
+        !!e && (e instanceof HTMLTextAreaElement || (e instanceof HTMLElement && e.isContentEditable)) && (e as HTMLElement).offsetParent !== null;
+      let box: HTMLElement | null = editable(previous) ? previous : null;
+      for (const sel of ["#prompt-textarea", '[data-testid="chat-input"]', "rich-textarea .ql-editor", 'div.ProseMirror[contenteditable="true"]', '[contenteditable="true"][role="textbox"]', "textarea"]) {
+        if (box) break;
+        const e = document.querySelector(sel);
+        if (editable(e)) box = e;
+      }
+      if (!box) return false;
+      const typed = (e: HTMLElement) => (e instanceof HTMLTextAreaElement ? e.value : (e.innerText ?? "")).trim().length;
+      box.focus();
+      const before = typed(box);
+      if (box instanceof HTMLTextAreaElement) {
+        const next = box.value ? box.value.replace(/\s*$/, "\n\n") + text : text;
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(box, next);
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+        return typed(box) > before;
+      }
+      // Put the cursor at the end, then hand the text over as a paste so the site's own editor code takes it.
+      const range = document.createRange();
+      range.selectNodeContents(box);
+      range.collapse(false);
+      const sel = getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+      const data = new DataTransfer();
+      data.setData("text/plain", text);
+      box.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      if (typed(box) > before) return true;
+      document.execCommand("insertText", false, text);
+      return typed(box) > before;
+    };
+    const toast = (message: string) => {
+      if (!message) return;
+      const t = document.createElement("div");
+      t.textContent = message;
+      t.style.cssText =
+        "all:initial;position:fixed;left:50%;bottom:32px;transform:translateX(-50%);z-index:2147483647;font:500 14px system-ui,sans-serif;color:#fff;background:#1f1d1a;padding:10px 16px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.3)";
+      document.documentElement.append(t);
+      setTimeout(() => t.remove(), 3200);
+    };
     let ready = false;
     let closed = false;
     const close = () => {
@@ -65,6 +108,10 @@ function mount(url: string): Promise<string> {
         frame.focus();
         resolve("ok");
       } else if (e.data.chattrove === "close") close();
+      else if (e.data.chattrove === "insert" && typeof e.data.text === "string") {
+        close();
+        if (!insert(e.data.text)) toast(String(e.data.copied ?? ""));
+      }
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {

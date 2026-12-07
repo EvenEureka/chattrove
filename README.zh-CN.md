@@ -56,7 +56,7 @@
 原对话打开后自动滚动到命中的那条消息并高亮。只渲染可见区域的页面也能定位：插件会逐屏查找直到那条消息出现。
 
 ### 🔁 换个 AI 接着聊
-`Alt+1…5` 在 ChatGPT、Claude、Gemini、DeepSeek、Kimi 里新开对话，并把找到的对话写进输入框，由你按发送。
+Claude 聊到一半额度用完，或者想换一家问问？`Alt+1…5` 在 ChatGPT、Claude、Gemini、DeepSeek、Kimi 里新开对话，输入框里是一份交接说明：最初的目标、中途提过的要求、最后几轮原文。`Shift+Enter` 把同样的要点插入你正在聊的对话。`chattrove continue` 让 Claude Code 和 Codex 互相接力。发送由你来按。
 
 </td>
 <td width="50%" valign="top">
@@ -131,7 +131,8 @@
 | `Esc` | 关闭面板 |
 | `Enter` | 回到原对话并定位到命中的消息；编程会话则复制恢复命令 |
 | `Ctrl/⌘ + Enter` | 在对话库页面阅读全文 |
-| `Alt + 1…5` | 在 ChatGPT / Claude / Gemini / DeepSeek / Kimi 里接着聊 |
+| `Alt + 1…5` | 带着交接说明，在 ChatGPT / Claude / Gemini / DeepSeek / Kimi 里接着聊 |
+| `Shift + Enter` | 把它的要点作为背景，插入当前页面的输入框（任何网站） |
 | `↑` `↓` | 在结果间移动 |
 
 搜索技巧：多个词要求同时出现；加 `"引号"` 为精确短语；中文不需要分词；输入 ChatGPT 项目名可找到该项目下的对话；搜索框下方的彩色标签可以开关某个助手。
@@ -183,9 +184,30 @@ node chattrove.mjs serve
 ssh -L 8765:127.0.0.1:8765 your-host
 ```
 
+## 🔁 带着记忆换手
+
+在一个助手那里卡住的对话，可以带着前面的内容到另一个助手那里继续。
+
+| 从哪到哪 | 怎么做 |
+|---|---|
+| 任意已保存的对话 → ChatGPT、Claude、Gemini、DeepSeek、Kimi 的新对话 | 搜到它，`Alt + 1…5` |
+| 任意已保存的对话 → 你正在聊的对话（任何网站） | 在那个页面呼出面板，搜到它，`Shift + Enter` |
+| Claude Code ⇄ Codex | 在项目目录里 `chattrove continue --last --in codex`（或 `--in claude`） |
+| 任意对话 → 接了 MCP 服务的 AI 工具 | 让它接着做；它会调用 `get_handoff`，需要细节时用 `get_conversation` 读原文 |
+
+```bash
+chattrove continue --last --in codex      # 这个目录里最近的 Claude Code 会话，交给 Codex 继续
+chattrove continue "retry logic" --in claude
+chattrove continue "kalman gain"          # 只打印交接说明，贴到哪里都行
+```
+
+交接说明在本机按规则生成：最初的请求、之后每个请求各一行、最后几条消息的原文，并要求新助手先复述已定下来的内容再继续。生成过程不调用任何模型，也不会替你发送。网页对话之后无法回查原文；接了 MCP 服务的编程 agent 可以。
+
+每份说明带一行标记，写明它接续的是哪条对话。新对话同步进来后，对话库会显示对话链：**接续自** 和 **后续对话**，跨助手。
+
 ## 🤖 把聊天历史交给你的 AI 工具（MCP）
 
-`chattrove mcp` 是一个 [Model Context Protocol](https://modelcontextprotocol.io) 服务。连接它的 AI 工具会得到三个工具：`search_conversations`、`get_conversation`、`list_recent_conversations`。它只读本机文件。
+`chattrove mcp` 是一个 [Model Context Protocol](https://modelcontextprotocol.io) 服务。连接它的 AI 工具会得到四个工具：`search_conversations`、`get_conversation`、`list_recent_conversations`、`get_handoff`（一份交接说明，用来在该工具里接着做）。四个工具都只读本机文件，并且声明为只读，客户端可以不必每次询问。
 
 Claude Code：
 
@@ -193,7 +215,13 @@ Claude Code：
 claude mcp add chattrove -- node /path/to/chattrove.mjs mcp
 ```
 
-Cursor、Codex 等使用 JSON 配置的客户端：
+Codex：
+
+```bash
+codex mcp add chattrove -- node /path/to/chattrove.mjs mcp
+```
+
+Cursor 等使用 JSON 配置的客户端：
 
 ```json
 { "mcpServers": { "chattrove": { "command": "node", "args": ["/path/to/chattrove.mjs", "mcp"] } } }

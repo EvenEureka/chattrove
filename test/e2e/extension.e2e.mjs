@@ -114,6 +114,37 @@ try {
   assert.match(all.suggestedFilename(), /^chattrove-\d{4}-\d\d-\d\d\.zip$/);
   assert.match(await page.textContent("#status"), /5/);
 
+  // A conversation that opens with a hand-off note is shown as continuing the one it names, and the other way round.
+  const chained = join(work, "chained.ndjson");
+  await writeFile(chained, [JSON.stringify({ format: "chattrove-bundle", version: 1 }), JSON.stringify(conv("gemini", "g9", "Abstract, third pass", ["I am picking up a conversation…\n(ChatTrove · continues claude:u1)\n\nMy next message: shorten it further", "Shorter version follows."], 0, { url: "https://gemini.google.com/app/g9" }))].join("\n"));
+  await page.setInputFiles("#file", chained);
+  await page.fill("#q", "shorten further");
+  await page.waitForFunction(() => document.querySelector("#results li .r-title")?.textContent === "Abstract, third pass");
+  await page.click("#results li");
+  assert.equal(await page.textContent("#detail .chain .chain-label"), "Continues");
+  assert.equal((await page.textContent("#detail .chain .chain-link")).trim(), "论文摘要修改");
+  await page.click("#detail .chain .chain-link");
+  await page.waitForFunction(() => document.querySelector("#detail .d-title")?.textContent === "论文摘要修改");
+  assert.equal(await page.textContent("#detail .chain .chain-label"), "Continued in");
+  assert.equal((await page.textContent("#detail .chain .chain-link")).trim(), "Abstract, third pass");
+  // Remove it again so the counts below stay as they were.
+  await page.evaluate(
+    () =>
+      new Promise((done, fail) => {
+        const open = indexedDB.open("chattrove");
+        open.onerror = () => fail(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction(["conversations", "heads"], "readwrite");
+          tx.objectStore("conversations").delete("gemini:g9");
+          tx.objectStore("heads").delete("gemini:g9");
+          tx.oncomplete = () => done(null);
+          tx.onerror = () => fail(tx.error);
+        };
+      }),
+  );
+  await page.reload();
+  await page.waitForSelector("#results li[data-source]");
+
   // Chinese substring, and a web conversation links back to its origin.
   await page.fill("#q", "时延估计");
   await page.waitForFunction(() => document.querySelector("#results li .r-title")?.textContent === "论文摘要修改");
@@ -248,6 +279,39 @@ try {
   await panel.waitForFunction(() => document.querySelector("#results li .r-title")?.textContent === "Synced chat 0");
   await panel.waitForSelector("#preview .msg");
   if (process.env.SHOT) await site.screenshot({ path: process.env.SHOT.replace(/\.png$/, "-overlay.png") });
+  // Shift+Enter adds the essentials of the selected conversation to the message box of the page under the panel. Nothing is sent.
+  await panel.press("#q", "Escape");
+  await site.waitForSelector("#chattrove-overlay", { state: "detached" });
+  await site.evaluate(() => {
+    const box = document.createElement("textarea");
+    box.id = "box";
+    box.value = "my draft";
+    document.body.append(box);
+    box.focus();
+  });
+  assert.equal(await openOver(site), "ok");
+  panel = panelOf(site);
+  await panel.fill("#q", "aquarium");
+  await panel.waitForFunction(() => document.querySelector("#results li .r-title")?.textContent === "Synced chat 0");
+  await panel.press("#q", "Shift+Enter");
+  await site.waitForFunction(() => document.querySelector("#box").value.includes("(ChatTrove · continues chatgpt:live-0)"));
+  const boxText = await site.evaluate(() => document.querySelector("#box").value);
+  assert.ok(boxText.startsWith("my draft\n\nFor background:"), boxText.slice(0, 60));
+  assert.ok(boxText.includes("question 0 about zebrafish") && boxText.endsWith("(End of background.)"));
+  await site.waitForSelector("#chattrove-overlay", { state: "detached" });
+  await site.evaluate(() => document.querySelector("#box").remove());
+  // With no message box on the page, the note is on the clipboard and the page says so.
+  assert.equal(await openOver(site), "ok");
+  panel = panelOf(site);
+  await panel.fill("#q", "aquarium");
+  await panel.waitForFunction(() => document.querySelector("#results li .r-title")?.textContent === "Synced chat 0");
+  await panel.press("#q", "Shift+Enter");
+  await site.waitForFunction(() => [...document.documentElement.children].some((e) => /No message box found/.test(e.textContent ?? "")));
+  await site.waitForSelector("#chattrove-overlay", { state: "detached" });
+  assert.equal(await openOver(site), "ok");
+  panel = panelOf(site);
+  await panel.waitForSelector("#results li[data-source]");
+
   // Escape closes it; the shortcut pressed again while it is open closes it too.
   await panel.press("#q", "Escape");
   await site.waitForSelector("#chattrove-overlay", { state: "detached" });

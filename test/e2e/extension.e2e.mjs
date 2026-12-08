@@ -532,6 +532,9 @@ try {
     assert.equal(await stored("handoff:gemini"), undefined);
     await page.waitForSelector(".rv-board .rv-notice");
     assert.equal(await page.locator('.rv-chip[data-state="waiting"]').count(), 2);
+    // A review has the page to itself: the list of conversations and the sources panel are put away.
+    assert.equal(await page.isVisible("#results"), false);
+    assert.equal(await page.isVisible("#panel"), false);
     await closeOpened();
     // The assistant's new-chat page gets it in the message box; it is not sent.
     const box = await context.newPage();

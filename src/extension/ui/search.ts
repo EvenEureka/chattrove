@@ -652,7 +652,14 @@ q.addEventListener("input", () => {
   clearTimeout(typing);
   typing = setTimeout(runSearch, 80);
 });
-$("manage").onclick = () => (panel.hidden = !panel.hidden);
+$("manage").onclick = () => {
+  // The sources panel and a review do not share the page: opening one puts the other away.
+  if (review.isOpen()) {
+    review.close();
+    renderDetail(null);
+    panel.hidden = false;
+  } else panel.hidden = !panel.hidden;
+};
 $<HTMLInputElement>("file").addEventListener("change", (e) => {
   const input = e.target as HTMLInputElement;
   const files = [...(input.files ?? [])];

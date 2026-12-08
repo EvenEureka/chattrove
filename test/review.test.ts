@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agreeing, anchor, board, decisionNote, findReviews, parseComments, quotesIn, reviewPrompt, reviewRequest, scorecard, settledFrom } from "../src/core/review.ts";
+import { agreeing, anchor, board, decisionNote, findReviews, parseComments, quotesIn, reviewPrompt, reviewRequest, revisedText, scorecard, settledFrom } from "../src/core/review.ts";
 import type { Conversation, Source } from "../src/core/types.ts";
 
 const DRAFT = [
@@ -145,4 +145,24 @@ test("reviews are collected from a library by their mark", () => {
   assert.equal(r.asked.length, 2);
   assert.equal(r.replies.length, 1);
   assert.equal(r.asked.find((a) => a.source === "chatgpt")?.answered, false);
+});
+
+test("the rewrite an assistant returns for the decisions is read back for the next round", () => {
+  const b = board(DRAFT, [{ source: "claude", conv: "claude:1", text: '1. "a open-source" should be "an open-source".' }]);
+  const note = decisionNote(b, { [b.comments[0].key]: "accept" }, "abc123");
+  assert.match(note, /between <revised> and <\/revised>/);
+  const answered = conv("gemini", "9", [note, "Here it is.\n\n<revised>\nI also built an open-source tool.\n</revised>\n\n1. a → an"]);
+  assert.deepEqual(revisedText([conv("claude", "1", ["hello", "hi"]), answered], "abc123"), { text: "I also built an open-source tool.", source: "gemini", conv: "gemini:9" });
+  assert.equal(revisedText([answered], "zzz999"), null);
+  assert.equal(revisedText([conv("gemini", "9", [note])], "abc123"), null);
+});
+
+test("comments on the same words are one point in the instruction", () => {
+  const b = board(DRAFT, [
+    { source: "claude", conv: "claude:1", text: '1. "improved the click-through rate" — by how much?\n2. "a open-source" should be "an open-source".' },
+    { source: "chatgpt", conv: "chatgpt:1", text: '1. "My work improved the click-through rate." Give a number.' },
+  ]);
+  const note = decisionNote(b, Object.fromEntries(b.comments.map((c) => [c.key, "accept"])), "abc123");
+  assert.match(note, /## Apply\n1\. "My work improved the click-through rate\.":\n   - (ChatGPT: Give a number\.\n   - Claude: by how much\?|Claude: by how much\?\n   - ChatGPT: Give a number\.)\n2\. "a open-source": should be "an open-source"\. \(Claude\)\n/);
+  assert.equal((note.match(/^\d+\. /gm) ?? []).length, 2);
 });

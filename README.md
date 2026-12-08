@@ -73,11 +73,11 @@ You want Claude, ChatGPT and Gemini to each check your résumé or self-introduc
 |---|---|
 | **Paste once** | Library → **Review**. The request is written into a new chat of each assistant you pick. You press send; ChatTrove never does. |
 | **Comments on your words** | The request asks each reviewer to quote the words a comment is about. ChatTrove finds that quote in your text and puts the comment there. A sentence three reviewers flagged is darker than one a single reviewer flagged. |
-| **Decide, then one instruction** | Accept or dismiss each comment, or accept everything two or more reviewers agree on in one click. "Send decisions to" writes a single note: apply these, leave those, change nothing else. |
-| **Reviewers remember your "no"** | The next round tells every reviewer which points you already turned down. |
+| **Decide, then one instruction** | Accept or dismiss each comment, or accept everything two or more reviewers agree on in one click. "Send decisions to" writes a single note: apply these, leave those, change nothing else. Two reviewers on the same sentence become one point. |
+| **Reviewers remember your "no"** | The next round starts from the rewrite, filled in for you, and tells every reviewer which points you already turned down. |
 | **Your own scorecard** | A tally of whose comments you accept, and who caught things nobody else did. |
 | **Your subscriptions, your machine** | It runs in the official web apps you are signed in to. No API key. Comments are matched by string search in your browser; no model is called to merge them. |
-| **Tried for real** | Claude Code and Codex reviewed a four-paragraph self-introduction with this request: 19 of 19 passage comments landed on the exact words. In a second round, the two points turned down were raised by neither. On chatgpt.com, claude.ai and gemini.google.com the request went into the message box whole, once, unsent. |
+| **Tried for real** | A whole review ran in a sandbox: the extension, stand-in ChatGPT and Claude sites where send is pressed, and real models answering (`scripts/sandbox-review.mjs`). Every passage comment landed on the exact words (18 of 18, and 19 of 19 in another run). The rewrite left the dismissed sentences alone, and in round two neither reviewer raised them again. On the real chatgpt.com, claude.ai and gemini.google.com the request went into the message box whole, once, unsent. |
 
 ## 🤔 The problem
 

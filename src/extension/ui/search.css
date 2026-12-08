@@ -444,3 +444,4 @@ body.reviewing #chips { display: none; }
 .rv-head .rv-status, .rv-head .rv-notice, .rv-head > .help { grid-column: 1 / -1; margin: 0; }
 .rv-status button { padding: 3px 11px; font-size: 12.5px; }
 .rv-status .rv-chip { padding: 3px 12px 3px 4px; }
+body.reviewing #panel { display: none; }

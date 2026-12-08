@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.1 (2026-12-07)
+
+A whole review run in a sandbox, and what it turned up.
+
+- `scripts/sandbox-review.mjs`: the built extension in a throwaway browser profile, with stand-ins for chatgpt.com and claude.ai that speak the endpoints the extension syncs from. There the script presses send, and every message is answered by a real model (Codex for the ChatGPT stand-in, Claude Code for the Claude one).
+- Run twice, start to finish: the request reached both boxes exactly as written and was sent; both replies came back through the site adapters and the sync loop; 18 of 18 passage comments were pinned word for word (19 of 19 in the first run); decisions were sent as one instruction; the rewrite came back; a second round followed. In both runs the dismissed sentences were left unchanged by the rewrite and raised by neither reviewer in round two.
+- Found there and fixed: two reviewers' comments on the same sentence were listed as separate points of the instruction. They are now one point, the passage once and each reviewer's comment under it (15 points became 7).
+- Found there and fixed: with the sources panel open, the board was squeezed into a strip. A review now has the page to itself.
+- New: the instruction asks for the rewrite between `<revised>` tags, and "Next round" fills itself in with it once the rewrite is synced.
+- Still not checked: the real web apps past the message box. The stand-ins return what a model wrote as plain text; how each web app's own model formats its reply, and Gemini's page-based sync, are not covered.
+
 ## 1.5.0 (2026-12-07)
 
 One text reviewed by several assistants, decided on one page.

@@ -406,21 +406,55 @@ const names = (sources: Source[], zh: boolean) => {
 export function decisionNote(b: Board, decisions: Decisions, id: string): string {
   const zh = mostlyCJK(b.draft);
   const reviewers = [...new Set(b.comments.map((c) => c.source))];
+  const where = (quote: string | undefined) => (quote ? `"${oneLine(quote, 200)}"${zh ? "：" : ": "}` : zh ? "（全文）" : "(whole text) ");
   const row = (c: ReviewComment, n?: number) => {
     const also = agreeing(b, c);
     const who = SOURCE_LABEL[c.source] + (also.length ? (zh ? `；${names(also, zh)}也指出了这里` : `; ${names(also, zh)} flagged the same words`) : "");
-    const where = c.quote ? `"${oneLine(c.quote, 160)}"${zh ? "：" : ": "}` : zh ? "（全文）" : "(whole text) ";
-    return `${n ? `${n}.` : "-"} ${where}${oneLine(c.text, n ? 600 : 160)} (${who})`;
+    return `${n ? `${n}.` : "-"} ${where(c.quote)}${oneLine(c.text, n ? 600 : 160)} (${who})`;
+  };
+  /** Comments on overlapping words are one point: the passage once, then what each reviewer said about it. */
+  const points = (list: ReviewComment[]): ReviewComment[][] => {
+    const groups: ReviewComment[][] = [];
+    let end = -1;
+    for (const c of list.filter((x) => x.start !== undefined)) {
+      if (groups.length && c.start! < end) groups[groups.length - 1].push(c);
+      else groups.push([c]);
+      end = Math.max(groups[groups.length - 1].length > 1 ? end : -1, c.end!);
+    }
+    return [...groups, ...list.filter((x) => x.start === undefined).map((x) => [x])];
+  };
+  const point = (group: ReviewComment[], n?: number): string => {
+    if (group.length === 1) return row(group[0], n);
+    const passage = b.draft.slice(Math.min(...group.map((c) => c.start!)), Math.max(...group.map((c) => c.end!)));
+    return [`${n ? `${n}.` : "-"} ${where(passage).trimEnd()}`, ...group.map((c) => `   - ${SOURCE_LABEL[c.source]}${zh ? "：" : ": "}${oneLine(c.text, n ? 600 : 160)}`)].join("\n");
   };
   const accepted = b.comments.filter((c) => decisions[c.key] === "accept");
   const dismissed = b.comments.filter((c) => decisions[c.key] === "dismiss");
   const head = zh
-    ? `我请 ${names(reviewers, zh)} 审阅了下面这段文字，并逐条看过了他们的意见。请据此修改：“采纳”下的每一条都要落实，“不采纳”下的不要动，其他地方不要改。最后给出修改后的完整文字，并简要列出每条是怎么改的。`
-    : `I had the text below reviewed by ${names(reviewers, zh)} and went through their comments one by one. Revise it accordingly: carry out every point under "Apply", leave alone what is under "Do not apply", and change nothing else. Return the full revised text, then a short list of what you changed for each point.`;
-  const out = [head, "", zh ? "## 采纳" : "## Apply", ...(accepted.length ? accepted.map((c, i) => row(c, i + 1)) : [zh ? "（无）" : "(none)"])];
-  if (dismissed.length) out.push("", zh ? "## 不采纳（我已决定不改）" : "## Do not apply (I decided against these)", ...dismissed.map((c) => row(c)));
+    ? `我请 ${names(reviewers, zh)} 审阅了下面这段文字，并逐条看过了他们的意见。请据此修改：“采纳”下的每一条都要落实，“不采纳”下的不要动，其他地方不要改。请把修改后的完整文字放在 <revised> 和 </revised> 之间，然后简要列出每条是怎么改的。`
+    : `I had the text below reviewed by ${names(reviewers, zh)} and went through their comments one by one. Revise it accordingly: carry out every point under "Apply", leave alone what is under "Do not apply", and change nothing else. Put the full revised text between <revised> and </revised>, then give a short list of what you changed for each point.`;
+  const out = [head, "", zh ? "## 采纳" : "## Apply", ...(accepted.length ? points(accepted).map((g, i) => point(g, i + 1)) : [zh ? "（无）" : "(none)"])];
+  if (dismissed.length) out.push("", zh ? "## 不采纳（我已决定不改）" : "## Do not apply (I decided against these)", ...points(dismissed).map((g) => point(g)));
   out.push("", "<text>", b.draft, "</text>", "", reviseMark(id));
   return out.join("\n");
+}
+
+/** The revised text an assistant returned for the decisions of review `id`, when the library holds it. Newest answer wins. */
+export function revisedText(conversations: Conversation[], id: string): { text: string; source: Source; conv: string } | null {
+  let best: { text: string; source: Source; conv: string; at: number } | null = null;
+  for (const c of conversations) {
+    for (let i = 0; i < c.messages.length; i++) {
+      const m = c.messages[i];
+      if (m.role !== "user" || !m.text.includes(reviseMark(id))) continue;
+      for (let j = i + 1; j < c.messages.length && c.messages[j].role === "assistant"; j++) {
+        // The last pair of tags: an answer may mention the tags before using them.
+        const found = [...c.messages[j].text.matchAll(/<revised>([\s\S]*?)<\/revised>/g)].pop();
+        const text = found?.[1].trim();
+        if (text && (!best || c.updatedAt >= best.at)) best = { text, source: c.source, conv: c.id, at: c.updatedAt };
+      }
+    }
+  }
+  return best && { text: best.text, source: best.source, conv: best.conv };
 }
 
 /** What a later round tells the reviewers not to bring up again. */

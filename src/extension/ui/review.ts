@@ -1,5 +1,5 @@
 import { HANDOFF_TARGETS } from "../../core/handoff.ts";
-import { agreeing, type Board, board, type Decision, type Decisions, decisionNote, findReviews, type FoundReview, newReviewId, type ReviewComment, reviewPrompt, reviewRequest, scorecard, type Settled, settledFrom } from "../../core/review.ts";
+import { agreeing, type Board, board, type Decision, type Decisions, decisionNote, findReviews, type FoundReview, newReviewId, type ReviewComment, reviewPrompt, reviewRequest, revisedText, scorecard, type Settled, settledFrom } from "../../core/review.ts";
 import { type Conversation, type Source, SOURCE_LABEL } from "../../core/types.ts";
 import type { Handoff } from "../content/handoff.ts";
 import { el, fmtShort, onSyncedOrigin, tile } from "./common.ts";
@@ -95,7 +95,9 @@ export function mountReview(host: ReviewHost) {
     text.id = "rvText";
     text.placeholder = t("rvTextPlaceholder");
     text.spellcheck = false;
-    if (from) text.value = from.draft;
+    // The next round starts from the rewrite an assistant returned for the decisions, when it has been synced.
+    const revised = from ? revisedText(host.library(), from.id) : null;
+    if (from) text.value = revised?.text ?? from.draft;
     const ask = el("input", "rv-ask");
     ask.id = "rvAsk";
     ask.type = "text";
@@ -135,7 +137,7 @@ export function mountReview(host: ReviewHost) {
       view = { kind: "board", id };
       render();
     };
-    const hint = el("p", "help", parent && settled.length ? t("rvCarry", { n: settled.length }) : t("rvStartHelp"));
+    const hint = el("p", "help", [revised ? t("rvRevisedFrom", { who: SOURCE_LABEL[revised.source] }) : "", parent && settled.length ? t("rvCarry", { n: settled.length }) : ""].filter(Boolean).join(" ") || t("rvStartHelp"));
     const foot = el("div", "rv-foot");
     foot.append(go, hint);
     form.append(text, ask, row, foot);

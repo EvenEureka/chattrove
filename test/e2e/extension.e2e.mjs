@@ -503,6 +503,104 @@ try {
     });
     console.log(`scale: ${process.env.SCALE} conversations (~${Math.round(big.join("").length / 1e6)} MB): popup ready in ${openMs} ms, search in ${searchMs} ms (includes 60 ms typing delay)`);
   }
+  // ---------- one text reviewed by several assistants ----------
+  {
+    const draft = "Hi, I'm Maya Chen, a second-year master's student. I am very passionate about machine learning.\n\nDuring my internship I helped with various tasks. My work improved the click-through rate.\n\nI also built a open-source tool called PaperTrail.";
+    const closeOpened = async () => {
+      for (const p of context.pages()) if (/^https:\/\/(chatgpt\.com|claude\.ai|gemini\.google\.com)\//.test(p.url()) || p.url().startsWith("chrome-error://")) await p.close();
+    };
+    const stored = (key) => worker.evaluate(async (k) => (await chrome.storage.local.get(k))[k], key);
+    const waitStored = async (key, has) => {
+      for (let i = 0; i < 60; i++) {
+        const v = await stored(key);
+        if (v?.text?.includes(has)) return v;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      throw new Error(`nothing under ${key} with ${has}`);
+    };
+    await page.click("#reviewBtn");
+    await page.fill("#rvText", draft);
+    await page.fill("#rvAsk", "Check my self-introduction.");
+    await page.click('.rv-target[data-source="gemini"]');
+    await page.click("#rvStart");
+    // The same request is left for each chosen assistant, and for no other.
+    const forClaude = await waitStored("handoff:claude", "(ChatTrove · review ");
+    const forChatgpt = await waitStored("handoff:chatgpt", "(ChatTrove · review ");
+    assert.equal(forClaude.text, forChatgpt.text);
+    assert.ok(forClaude.text.startsWith("Check my self-introduction."));
+    assert.ok(forClaude.text.includes(draft));
+    assert.equal(await stored("handoff:gemini"), undefined);
+    await page.waitForSelector(".rv-board .rv-notice");
+    assert.equal(await page.locator('.rv-chip[data-state="waiting"]').count(), 2);
+    await closeOpened();
+    // The assistant's new-chat page gets it in the message box; it is not sent.
+    const box = await context.newPage();
+    await box.goto("https://claude.ai/new");
+    await box.waitForFunction(() => document.querySelector("textarea")?.value.includes("(ChatTrove · review "), null, { timeout: 15000 });
+    assert.equal(await stored("handoff:claude"), undefined);
+    assert.ok(await stored("handoff:chatgpt"));
+    await box.close();
+
+    // Their replies arrive through the library; each comment lands on the words it quotes.
+    const replies = join(work, "replies.ndjson");
+    const answered = [
+      conv("claude", "rv1", "Review", [forClaude.text, '1. "very passionate about machine learning" — a cliché.\n2. "improved the click-through rate" — by how much?\n\n**General**\n\n3. Reads like a list of adjectives.'], 0, { url: "https://claude.ai/chat/rv1" }),
+      conv("chatgpt", "rv2", "Review", [forChatgpt.text, '1. “My work improved the click-through rate.” Give a number.\n2. "a open-source" should be "an open-source".\n3. "words that are not there at all" read oddly.'], 0, { url: "https://chatgpt.com/c/rv2" }),
+    ];
+    await writeFile(replies, [JSON.stringify({ format: "chattrove-bundle", version: 1 }), ...answered.map((c) => JSON.stringify(c))].join("\n"));
+    await page.setInputFiles("#file", replies);
+    await page.waitForFunction(() => document.querySelectorAll(".rv-card").length === 6);
+    assert.equal(await page.locator('.rv-chip[data-state="answered"]').count(), 2);
+    assert.deepEqual(await page.locator(".rv-draft > .rv-mark.h2").allTextContents(), ["improved the click-through rate"]);
+    assert.equal(await page.locator(".rv-draft > .rv-mark").count(), 5);
+    assert.equal(await page.locator(".rv-cards h3").count(), 2);
+    assert.equal(await page.locator(".rv-also").count(), 2);
+
+    // Accept what two reviewers agree on, dismiss one, and hand one instruction to an assistant.
+    assert.equal(await page.locator(".rv-send").first().isDisabled(), true);
+    await page.click("#rvAcceptAgreed");
+    await page.waitForFunction(() => document.querySelectorAll('.rv-card[data-decision="accept"]').length === 2);
+    await page.locator(".rv-card", { hasText: "cliché" }).locator(".rv-dismiss").click();
+    await page.waitForSelector('.rv-card[data-decision="dismiss"]');
+    assert.match(await page.textContent(".rv-tally"), /2 .*1 /);
+    // The reviewers are offered for the rewrite, and no one else.
+    assert.equal(await page.locator(".rv-send").count(), 2);
+    await page.click('.rv-send[data-source="chatgpt"]');
+    const note = await waitStored("handoff:chatgpt", "(ChatTrove · revise ");
+    assert.match(note.text, /## Apply\n1\. /);
+    assert.match(note.text, /## Do not apply[^\n]*\n- "very passionate about machine learning": a cliché\. \(Claude\)/);
+    assert.ok(!note.text.includes("an open-source"));
+    assert.ok(note.text.includes(draft));
+    await closeOpened();
+
+    // Decisions survive a reload, and the next round tells the reviewers what was turned down.
+    await page.goto(`chrome-extension://${id}/ui/search.html#review`);
+    await page.reload();
+    await page.waitForSelector(".rv-row");
+    assert.match(await page.textContent(".rv-row .rv-count"), /6 .*3 /);
+    assert.equal(await page.locator(".rv-score .who").count(), 2);
+    await page.click(".rv-row");
+    await page.waitForSelector('.rv-card[data-decision="dismiss"]');
+    await page.click("#rvNext");
+    await page.waitForSelector("#rvText");
+    assert.equal(await page.inputValue("#rvText"), draft);
+    await page.fill("#rvText", draft.replace("a open-source", "an open-source"));
+    await page.click("#rvStart");
+    const second = await waitStored("handoff:claude", "Do not raise them again");
+    assert.match(second.text, /- "very passionate about machine learning": a cliché\./);
+    assert.notEqual(/review ([a-z0-9]+)\)/.exec(second.text)[1], /review ([a-z0-9]+)\)/.exec(forClaude.text)[1]);
+    await closeOpened();
+
+    // A conversation that carries a review request links to its board.
+    await page.fill("#q", "Reads like a list of adjectives");
+    await page.waitForFunction(() => document.querySelectorAll("#results li[data-source]").length === 1);
+    await page.click("#results li");
+    await page.click(".rv-open");
+    await page.waitForFunction(() => document.querySelectorAll(".rv-card").length === 6);
+    await page.fill("#q", "");
+    await worker.evaluate(() => chrome.storage.local.remove(["handoff:claude", "handoff:chatgpt", "handoff:gemini"]));
+  }
+
   await popup.close();
 
   if (process.env.SHOT) {

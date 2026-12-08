@@ -50,10 +50,19 @@ export async function writeInto(editor: HTMLElement, text: string): Promise<bool
   return typed(editor) > before;
 }
 
+/** A request fanned out to several assistants at once is left under one key per assistant. */
+export const handoffKeyFor = (source: Source) => `${HANDOFF_KEY}:${source}`;
+
 async function tryHandoff(source: Source): Promise<void> {
-  const h = (await chrome.storage.local.get(HANDOFF_KEY))[HANDOFF_KEY] as Handoff | undefined;
-  if (!h || h.target !== source || Date.now() - h.at > FRESH_MS) return;
-  await chrome.storage.local.remove(HANDOFF_KEY);
+  const own = handoffKeyFor(source);
+  const got = await chrome.storage.local.get([HANDOFF_KEY, own]);
+  const fresh = (h: Handoff | undefined) => h && h.target === source && Date.now() - h.at <= FRESH_MS;
+  const key = fresh(got[own] as Handoff | undefined) ? own : fresh(got[HANDOFF_KEY] as Handoff | undefined) ? HANDOFF_KEY : null;
+  if (!key) return;
+  const h = got[key] as Handoff;
+  await chrome.storage.local.remove(key);
+  // A tab opened in the background has no focus, and editors want it: the text goes in when the tab is looked at.
+  if (document.hidden) await new Promise<void>((done) => document.addEventListener("visibilitychange", () => !document.hidden && done()));
   const started = Date.now();
   const tick = async () => {
     const editor = findEditor();

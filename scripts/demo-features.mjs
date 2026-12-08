@@ -5,6 +5,7 @@
 // runs (2026-12-06: `chattrove continue --in codex` started Codex 0.160; Claude Code called the MCP tools;
 // 2026-12-07: Codex and Claude Code started with the briefing hook, and Claude Code without it),
 // the working directory shortened to ~/code/api.
+// The review clip is the real extension with made-up replies: see the note at that clip.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
@@ -383,6 +384,143 @@ try {
     await c.term(title, [...ask, ...calls.flat(),
       ["g", "● "], ["w", "You settled on an in-memory sliding-window log limiter in limiter.js with no Redis: allow(key)\n  permits 100 requests per minute per API key, backed by a Map from key to an array of timestamps\n  pruned on every call. Nothing was implemented yet — as of the last session allow was still a stub\n  returning true, so the pruning logic and the test that the 101st request is rejected remain open.\n"]],
       5600, "tried in Claude Code and Codex · any MCP client can do this");
+    c.done();
+  }
+
+  // ---- one text, reviewed by several assistants ----
+  // The draft is made up. The Claude and ChatGPT comments are shortened from real reviews of it (2026-12-07,
+  // Claude Code and Codex answering the request ChatTrove writes); the Gemini comments are written by hand.
+  if (wanted("review")) {
+    const c = clip("review");
+    const draft = [
+      "Hi, I'm Maya Chen, a second-year master's student in computer science at Lakeside University. I am very passionate about machine learning and have always been interested in technology since I was a child.",
+      "During my internship at Northwind Labs last summer, I was responsible for working on the recommendation team. I helped with various tasks related to the ranking model and learned a lot of things. My work improved the click-through rate.",
+      "I also built a open-source tool called PaperTrail that helps students manage citations. It has got 300 stars on GitHub and is used by many people around the world.",
+      "I am a hard-working, detail-oriented team player who is good at communication. I am looking for a machine learning engineer position where I can utilize my skills and grow with the company. Thank you for your time and consideration.",
+    ].join("\n\n");
+    const reviews = {
+      claude: [
+        '1. "I am very passionate about machine learning and have always been interested in technology since I was a child." Nearly every candidate says this, and it gives the interviewer nothing to ask about. Say what you work on. Suggested rewrite: "My focus is recommendation and ranking models."',
+        '2. "I was responsible for working on the recommendation team." This says where you sat, not what you did. Name your own piece of the work.',
+        '3. "I helped with various tasks related to the ranking model and learned a lot of things." The weakest sentence: "helped with", "various tasks" and "a lot of things" are placeholders. Give one concrete task and the technique you used.',
+        '4. "My work improved the click-through rate." Your strongest claim, with no number and no method. Suggested rewrite: "In the A/B test, my change raised click-through rate by [N]%."',
+        '5. "a open-source" Grammar: this should be "an open-source".',
+        '6. "Thank you for your time and consideration." A cover-letter closing; spoken aloud it sounds stiff. End on the previous sentence.',
+        "",
+        "General",
+        "",
+        "7. General claims stand where specifics should be. You have two real assets, the click-through result and a 300-star project; give each a concrete action and a number.",
+      ].join("\n"),
+      chatgpt: [
+        '1. "I am very passionate about machine learning" This is broad, and it uses introduction time without showing what interests you. Replace it with a specific motivation.',
+        '2. "I helped with various tasks related to the ranking model" Specify your contribution so interviewers can assess your experience. Suggested rewrite: “I [implemented/evaluated] [specific change] to the ranking model.”',
+        '3. "My work improved the click-through rate." A useful outcome that needs evidence. If you have the figure, give it: “which raised click-through rate by X% in an online test.”',
+        '4. "It has got 300 stars on GitHub and is used by many people around the world." “Has got” is wordy and “many people around the world” is vague. Suggested rewrite: “It has earned 300 stars on GitHub.”',
+        '5. "I am a hard-working, detail-oriented team player who is good at communication." These qualities persuade more when shown through an example than when listed.',
+        '6. "Thank you for your time and consideration." This sounds like a cover letter; leave it out of a spoken introduction.',
+        "",
+        "General",
+        "",
+        "7. The order (education, internship, project, goal) is easy to follow. Prefer concrete detail over more content.",
+      ].join("\n"),
+      gemini: [
+        '1. "My work improved the click-through rate." Quantify it. Even a range such as "by about 2%" makes this the line they remember.',
+        '2. "I am a hard-working, detail-oriented team player" Three stock adjectives in a row. Keep one and attach it to something you did.',
+        '3. "utilize my skills and grow with the company" Generic. Name the kind of problem you want to work on, for example ranking or retrieval.',
+        '4. "second-year master\'s student in computer science at Lakeside University" Add your graduation date: interviewers will ask when you can start.',
+        "",
+        "General",
+        "",
+        "5. About 45 seconds when spoken, which is the right length.",
+      ].join("\n"),
+    };
+    const homes = { chatgpt: "https://chatgpt.com/", claude: "https://claude.ai/new", gemini: "https://gemini.google.com/app" };
+    const names = { chatgpt: "ChatGPT", claude: "Claude", gemini: "Gemini" };
+    for (const host of ["chatgpt.com", "claude.ai", "gemini.google.com"])
+      await context.route(`https://${host}/**`, (route) => {
+        const url = new URL(route.request().url());
+        if (/^\/(api|backend-api|_\/)/.test(url.pathname)) return route.fulfill({ status: 503, body: "" });
+        return route.fulfill({ contentType: "text/html", body: chatPage("New chat", [], ["New chat", "Cover letter for the robotics internship", "Sensor fusion write-up", "Trip to Kyoto"], true) });
+      });
+    const stored = (key) => worker.evaluate(async (k) => (await chrome.storage.local.get(k))[k], key);
+    const closeSites = async () => {
+      for (const p of context.pages()) if (/^https:\/\/(chatgpt\.com|claude\.ai|gemini\.google\.com)\//.test(p.url()) || p.url().startsWith("chrome-error://")) await p.close();
+    };
+    /** The tab the extension opened goes to an unreachable address here; a tab is sent to the stand-in page while the text still waits. */
+    const boxOf = async (source, has) => {
+      const tab = await context.newPage();
+      await tab.goto(homes[source]);
+      await tab.bringToFront();
+      await tab.waitForFunction((x) => (document.querySelector("textarea")?.value ?? "").includes(x), has, { timeout: 20000 });
+      await tab.setViewportSize({ width: 1200, height: 706 });
+      await tab.evaluate(() => {
+        const ta = document.querySelector("textarea");
+        ta.style.height = "330px";
+        ta.scrollTop = 0;
+      });
+      await tab.waitForTimeout(400);
+      return tab;
+    };
+
+    await lib.bringToFront();
+    if (await lib.isVisible("#panel")) await lib.click("#manage");
+    await lib.click("#reviewBtn");
+    await lib.waitForSelector("#rvText");
+    await c.page(lib, 1300, { label: "Review: one text, several assistants", addr: "ChatTrove · Library" });
+    await lib.fill("#rvText", draft);
+    await lib.fill("#rvAsk", "This is my self-introduction for machine learning engineer interviews.");
+    await lib.evaluate(() => (document.querySelector("#rvText").scrollTop = 0));
+    await c.page(lib, 2000, { label: "paste the text once", addr: "ChatTrove · Library" });
+    await lib.click("#rvStart");
+    await lib.waitForSelector(".rv-board .rv-notice");
+    const prompt = (await stored("handoff:claude")).text;
+    await closeSites();
+    for (const source of ["chatgpt", "claude", "gemini"]) {
+      const tab = await boxOf(source, "(ChatTrove · review ");
+      await c.page(tab, source === "chatgpt" ? 2400 : 1300, { label: `the same request is in ${names[source]}'s message box · you press send`, addr: `a new chat in ${names[source]}` });
+      await tab.close();
+    }
+    await lib.bringToFront();
+    await c.page(lib, 1500, { label: "back in ChatTrove: waiting for the three replies", addr: "ChatTrove · Library" });
+    await lib.setInputFiles("#file", await bundleOf("reviews.ndjson", Object.entries(reviews).map(([source, reply]) => conv(source, `rv-${source}`, "Review my self-introduction", [prompt, reply], 0, { url: homes[source] }))));
+    await lib.waitForFunction(() => document.querySelectorAll(".rv-card").length >= 19);
+    await lib.waitForTimeout(500);
+    await c.page(lib, 3600, { label: "every comment sits on the words it is about · darker = more reviewers agree", addr: "ChatTrove · Library" });
+    await lib.locator(".rv-draft > .rv-mark.h3").first().click();
+    await lib.waitForTimeout(900);
+    await c.page(lib, 2600, { label: "click a passage: all three flagged this sentence", addr: "ChatTrove · Library" });
+    await lib.click("#rvAcceptAgreed");
+    await lib.waitForSelector('.rv-card[data-decision="accept"]');
+    await lib.waitForTimeout(300);
+    await c.page(lib, 2000, { label: "accept what two or more agree on, in one click", addr: "ChatTrove · Library" });
+    for (const text of ["Thank you for your time", "Thank you for your time"]) {
+      await lib.locator('.rv-card:not([data-decision="dismiss"])', { hasText: text }).first().locator(".rv-dismiss").click();
+      await lib.waitForTimeout(200);
+    }
+    await lib.locator(".rv-card", { hasText: "an open-source" }).locator(".rv-accept").click();
+    await lib.waitForTimeout(200);
+    await lib.locator(".rv-card", { hasText: "graduation date" }).locator(".rv-dismiss").click();
+    await lib.waitForTimeout(200);
+    await lib.locator('.rv-card[data-decision="dismiss"]').first().scrollIntoViewIfNeeded();
+    await lib.waitForTimeout(300);
+    await c.page(lib, 2400, { label: "dismiss what you disagree with", addr: "ChatTrove · Library" });
+    await lib.click('.rv-send[data-source="claude"]');
+    for (let i = 0; i < 50 && !(await stored("handoff:claude"))?.text?.includes("revise"); i++) await lib.waitForTimeout(100);
+    await closeSites();
+    const tab = await boxOf("claude", "(ChatTrove · revise ");
+    await c.page(tab, 4200, { label: "one instruction for Claude: apply these, leave those · no pasting of three replies", addr: "a new chat in Claude" });
+    await tab.close();
+    await lib.bringToFront();
+    await lib.click("#rvNext");
+    await lib.waitForSelector("#rvText");
+    await lib.waitForTimeout(500);
+    await c.page(lib, 3200, { label: "next round: reviewers are told what you already turned down", addr: "ChatTrove · Library" });
+    await lib.goto(`${base}/ui/search.html#review`);
+    await lib.reload();
+    await lib.waitForSelector(".rv-score");
+    await lib.evaluate(() => { const d = document.querySelector("#detail"); d.scrollTop = d.scrollHeight; });
+    await lib.waitForTimeout(400);
+    await c.page(lib, 3600, { label: "and a tally of whose comments you actually take", addr: "ChatTrove · Library" });
     c.done();
   }
 } finally {

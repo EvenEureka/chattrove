@@ -1,6 +1,6 @@
 {
   "name": "chattrove",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "One search box and one shared memory for every AI you use: ChatGPT, Claude, Gemini, DeepSeek, Kimi, Claude Code, Codex. Coding agents start each session briefed on what the others did.",
   "type": "module",
   "private": true,

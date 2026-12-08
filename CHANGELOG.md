@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.0 (2026-12-07)
+
+One text reviewed by several assistants, decided on one page.
+
+- Library → **Review**: paste a text once; the same request is written into a new chat of each chosen assistant (ChatGPT, Claude, Gemini, DeepSeek, Kimi). You press send in each.
+- The board: when the replies are synced, each comment is cut out and pinned to the words of the text it quotes (word for word, else ignoring case, spacing and quote style, else by its longest run of words). Passages are darker where more reviewers have a comment. Comments on the whole text and comments that found no place are listed apart.
+- Accept or dismiss each comment, or accept everything two or more reviewers agree on. "Send decisions to" writes one instruction into an assistant's message box: what to apply, what was turned down, change nothing else.
+- Next round: the reviewers are told which points were turned down in earlier rounds.
+- A tally of whose comments you accept, and how many only that reviewer caught.
+- A request left for several assistants at once is kept per assistant, and a tab opened in the background gets its text when you look at it.
+- Checked for real: Claude Code and Codex answered the request for a four-paragraph self-introduction; 19 of 19 passage comments were pinned word for word, and 14 of 14 in a second round, where neither raised the two points turned down. On chatgpt.com, claude.ai and gemini.google.com the request was written into the message box whole and once, and cleared again; nothing was sent.
+- Not checked: a full round sent on the web apps (ChatTrove and its tests never press send in your accounts), so how closely each web app's reply follows the format, and its return through sync, rest on the CLI runs and on imported conversations. DeepSeek and Kimi were not tried with this request. The Chinese interface layout.
+- README: a clip of a review from paste to instruction. The draft is made up; the Claude and ChatGPT comments in it are shortened from the real reviews above, the Gemini comments are written by hand.
+
 ## 1.4.0 (2026-12-07)
 
 Coding agents start each session already knowing what happened in the directory, whichever tool did it.

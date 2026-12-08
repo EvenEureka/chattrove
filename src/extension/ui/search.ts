@@ -8,6 +8,7 @@ import { markdownFiles, safeName, toMarkdown } from "../../core/markdown.ts";
 import { heatmap, overview } from "../../core/stats.ts";
 import { zipStore } from "../../core/zip.ts";
 import { renderMarkdown } from "./md.ts";
+import { mountReview } from "./review.ts";
 import { ACCENTS, appendMarked, applyLook, el, fmtDate, fmtShort, getLook, MODES, onSyncedOrigin, resumeCommand, setLook, tile } from "./common.ts";
 import { type Key, locale, t } from "./i18n.ts";
 
@@ -43,6 +44,7 @@ async function reload(): Promise<void> {
   index = buildIndex(all);
   renderChips();
   runSearch();
+  review.refresh();
 }
 
 let reloadTimer: ReturnType<typeof setTimeout> | undefined;
@@ -148,6 +150,9 @@ function select(i: number): void {
 let overviewOf: Conversation[] | null = null;
 
 function renderDetail(r: SearchResult | null): void {
+  // A review in progress keeps the reader until a conversation is picked.
+  if (!r && review.isOpen()) return;
+  review.close();
   if (!r) {
     // Typing must not redraw the overview: it only changes when the library does.
     if (overviewOf === library && detailEl.querySelector(".overview")) return;
@@ -229,6 +234,15 @@ function renderDetail(r: SearchResult | null): void {
       b.onclick = () => openById(other.id);
       row.append(b);
     }
+    headEl.append(row);
+  }
+  const reviewId = review.idOf(c);
+  if (reviewId) {
+    const row = el("div", "chain");
+    const b = el("button", "chain-link rv-open", t("rvBoard") + " →");
+    b.type = "button";
+    b.onclick = () => review.open(reviewId);
+    row.append(b);
     headEl.append(row);
   }
   detailEl.append(headEl, thread);
@@ -597,6 +611,29 @@ $("localHelp").textContent = t("localHelp");
 $("localShareLabel").textContent = t("localShare");
 $("localBtn").onclick = () => void connectLocal();
 
+// ---------- review by several assistants ----------
+
+const review = mountReview({
+  detail: detailEl,
+  library: () => library,
+  sync: (source) => startSync(source),
+  openConversation: (id) => {
+    review.close();
+    openById(id);
+  },
+});
+$("reviewLabel").textContent = t("rvButton");
+$("reviewBtn").onclick = () => {
+  if (review.isOpen()) {
+    review.close();
+    renderDetail(null);
+    return;
+  }
+  selected = -1;
+  [...resultsEl.children].forEach((li) => li.setAttribute("aria-selected", "false"));
+  review.open();
+};
+
 // ---------- wiring ----------
 
 q.placeholder = t("placeholder");
@@ -611,6 +648,7 @@ document.documentElement.lang = locale;
 
 let typing: ReturnType<typeof setTimeout> | undefined;
 q.addEventListener("input", () => {
+  review.close();
   clearTimeout(typing);
   typing = setTimeout(runSearch, 80);
 });
@@ -694,6 +732,7 @@ void reload().then(() => {
   if (SOURCES.every((s) => counts[s] === 0)) panel.hidden = false;
   // The popup links here as #id=<conversation id>&q=<query> to read one conversation in full.
   const params = new URLSearchParams(location.hash.slice(1));
+  if (params.has("review")) return review.open(params.get("review") || undefined);
   const id = params.get("id");
   if (!id) return;
   q.value = params.get("q") ?? "";

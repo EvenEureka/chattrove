@@ -8,6 +8,8 @@
 
 **New: Auto-Brief.** Open Codex and it already knows what Claude Code did here yesterday. No hand-off, no paste, no upload.
 
+**New: Review Board.** Paste a résumé once. Claude, ChatGPT and Gemini each review it, their comments land on your own sentences, and you accept or dismiss them one by one.
+
 <p>
   <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a>
 </p>
@@ -59,6 +61,24 @@ chattrove hooks install    # once. That is the whole setup.
 
 [How it works, and what it sends where →](#-start-every-session-knowing-what-happened)
 
+## 📝 Review Board: one text, three reviewers, one page
+
+You want Claude, ChatGPT and Gemini to each check your résumé or self-introduction. That means pasting it three times, reading three long replies that raise different points, and pasting all of them into one chat to get a rewrite.
+
+**With the Review Board you paste once and decide on one page.** The same request goes into each assistant's message box. Their comments come back pinned to the words of your text they are about, darker where more of them point at the same place. You accept or dismiss each comment, and one instruction goes to whichever assistant does the rewrite.
+
+<p align="center"><img src="docs/assets/review.gif" width="860" alt="A self-introduction is pasted once in the ChatTrove Library; the same request appears in the message boxes of ChatGPT, Claude and Gemini; their comments are shown on the text, darker where reviewers agree; comments are accepted or dismissed; one instruction is written into Claude's message box; the next round carries the dismissed points; a tally shows whose comments were taken"></p>
+
+| | |
+|---|---|
+| **Paste once** | Library → **Review**. The request is written into a new chat of each assistant you pick. You press send; ChatTrove never does. |
+| **Comments on your words** | The request asks each reviewer to quote the words a comment is about. ChatTrove finds that quote in your text and puts the comment there. A sentence three reviewers flagged is darker than one a single reviewer flagged. |
+| **Decide, then one instruction** | Accept or dismiss each comment, or accept everything two or more reviewers agree on in one click. "Send decisions to" writes a single note: apply these, leave those, change nothing else. |
+| **Reviewers remember your "no"** | The next round tells every reviewer which points you already turned down. |
+| **Your own scorecard** | A tally of whose comments you accept, and who caught things nobody else did. |
+| **Your subscriptions, your machine** | It runs in the official web apps you are signed in to. No API key. Comments are matched by string search in your browser; no model is called to merge them. |
+| **Tried for real** | Claude Code and Codex reviewed a four-paragraph self-introduction with this request: 19 of 19 passage comments landed on the exact words. In a second round, the two points turned down were raised by neither. On chatgpt.com, claude.ai and gemini.google.com the request went into the message box whole, once, unsent. |
+
 ## 🤔 The problem
 
 You asked an AI about this months ago. The answer was good. Which AI was it?
@@ -75,6 +95,9 @@ So you open ChatGPT and scroll. Then Claude. Then Gemini, DeepSeek, Kimi. Each h
 
 ### 🧭 Auto-Brief: agents that already know
 After one `chattrove hooks install`, Claude Code and Codex start every session with a briefing on the directory: the latest sessions there in either tool, where each stopped, and related web chats. No hand-off step.
+
+### 📝 Review Board: several AIs, one page
+Paste a text once and have ChatGPT, Claude and Gemini review it. Each comment is pinned to the words it is about; you accept or dismiss, and one instruction goes to the assistant that rewrites.
 
 ### 🔎 One box, every AI
 `Alt+Shift+F` opens a search panel over whatever page you are on. Type a few words: results from seven assistants come back together, and the matching part of the selected conversation shows beside the list before you open anything.
@@ -371,6 +394,8 @@ As of December 2026, from each project's README:
 - [ ] Firefox
 - [ ] Faster first-time indexing for search by meaning (WebGPU)
 - [x] Export the whole library as Markdown
+- [x] Review Board: one text reviewed by several assistants
+- [ ] Review Board: reviewers comment on each other's points, names hidden
 
 ## ⭐ If it saved you a scroll
 

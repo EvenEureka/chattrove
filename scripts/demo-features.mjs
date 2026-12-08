@@ -2,7 +2,8 @@
 //   node build.mjs && node scripts/demo-features.mjs OUT_DIR [name…]
 //   for n in OUT_DIR/*/; do python3 scripts/demo-gif.py $n docs/assets/$(basename $n).gif; done
 // The browser clips are the real extension at work. The two terminal clips are drawn, with the text of real
-// runs (2026-12-06: `chattrove continue --in codex` started Codex 0.160; Claude Code called the MCP tools),
+// runs (2026-12-06: `chattrove continue --in codex` started Codex 0.160; Claude Code called the MCP tools;
+// 2026-12-07: Codex and Claude Code started with the briefing hook, and Claude Code without it),
 // the working directory shortened to ~/code/api.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, writeFile } from "node:fs/promises";
@@ -334,6 +335,36 @@ try {
     await c.term(title, [...head, ...note,
       ["g", "• "], ["w", "We settled on an in-memory sliding-window rate limiter in limiter.js: allow(key) will enforce\n  100 requests per minute per API key using a Map of timestamp arrays, with no Redis. Still open are\n  implementing timestamp pruning and testing that the 101st request is rejected; the hand-off doesn’t\n  confirm any code was completed.\n"]],
       5200, "…and picks up where Claude Code stopped");
+    c.done();
+  }
+
+  // ---- the briefing a coding agent starts with ----
+  if (wanted("brief")) {
+    const c = clip("brief");
+    const title = "~/code/ratelimit-api";
+    const P = ["p", "~/code/ratelimit-api $ "];
+    const Q = "Without reading any file or running any command: what do you already know about\n  earlier work in this directory by other tools, and what is left to do?\n\n";
+    // Before: a new session knows nothing of what the other tool did here yesterday.
+    const before = [P, ["w", "claude\n"], ["a", "> "], ["", Q], ["g", "● "], ["w", "I know nothing.\n\n"]];
+    await c.term(title, [P, ["w", "claude"], ["cur"]], 900, "yesterday Claude Code worked here · today, a new session");
+    await c.term(title, before, 2600, "a new session starts from zero");
+    const cmd = "chattrove hooks install";
+    for (const n of [0, 9, 15, cmd.length]) await c.term(title, [...before, P, ["w", cmd.slice(0, n)], ["cur"]], n === cmd.length ? 700 : 170, "one command, once");
+    const install = [P, ["w", cmd + "\n"], ["d", "Claude Code: start hook written to ~/.claude/settings.json\nCodex: start hook written to ~/.codex/hooks.json\n  Codex runs a new hook only after you review it: open Codex and type /hooks once.\n\n"]];
+    await c.term(title, [...before, ...install], 2200, "one command, once");
+    const codex = [P, ["w", "codex\n"], ["d", "hook: SessionStart Completed\n"], ["a", "› "], ["", Q.replace("earlier work in this directory by other tools", "where the work in this directory stands")]];
+    await c.term(title, [...install, ...codex, ["d", "  Working…"]], 1800, "now open the other tool: Codex");
+    await c.term(title, [...install, ...codex,
+      ["g", "• "], ["w", "Earlier session notes say limiter.js implements an in-memory limit of 100 requests per\n  minute per API key, rejecting the 101st request.\n"],
+      ["g", "• "], ["w", "Those notes say old timestamps are never removed; a TODO remains, and no test was added.\n"],
+      ["g", "• "], ["w", "No dependencies were added, and Redis was excluded. I haven’t verified these notes\n  against the current files.\n"]],
+      6000, "Codex already knows what Claude Code did here");
+    const claude = [P, ["w", "claude\n"], ["a", "> "], ["", Q]];
+    await c.term(title, [...claude,
+      ["g", "● "], ["w", "From a session briefing (not verified against the files): on 2026-12-07 a Claude Code\n  session added allow(key) to limiter.js, an in-memory Map-based limiter that allows 100\n  requests per minute per API key and refuses the 101st. A later Codex session only restated this.\n"],
+      ["g", "● "], ["w", "Constraints set then: keep it in memory (no Redis) and add no dependencies; none were added.\n"],
+      ["g", "● "], ["w", "Left to do: drop timestamps older than a minute (there is a TODO in limiter.js) and add a test.\n"]],
+      6500, "…and the same in Claude Code · nothing pasted, built from files on your machine");
     c.done();
   }
 

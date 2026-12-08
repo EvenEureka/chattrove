@@ -215,3 +215,31 @@ test("continue picks a conversation by id, by the start of an id, or by words; -
   assert.ok(listed.text.includes("continues: claude-code:aaaa1111-2222"));
   assert.ok((await tool("get_handoff", { conversation: "qqqq" }, async () => all)).isError);
 });
+
+test("chattrove brief as a start hook answers in the hook's shape, and stays silent when there is nothing or the session is not starting", async () => {
+  const { spawn } = await import("node:child_process");
+  const { dir, claudeDir } = await fixture();
+  const run = (input: string, extra: string[] = []) =>
+    new Promise<{ out: string; code: number | null }>((resolve) => {
+      const child = spawn(process.execPath, ["src/cli/chattrove.ts", "brief", "--hook", "codex", "--claude-dir", claudeDir, "--no-codex", "--no-library", "--no-cache", "--days", "100000", ...extra]);
+      let out = "";
+      child.stdout.on("data", (d) => (out += d));
+      child.on("exit", (code) => resolve({ out, code }));
+      child.stdin.end(input);
+    });
+  try {
+    const started = await run(JSON.stringify({ cwd: "/work/demo", session_id: "new", source: "startup" }));
+    assert.equal(started.code, 0);
+    const answer = JSON.parse(started.out);
+    assert.equal(answer.hookSpecificOutput.hookEventName, "SessionStart");
+    const text: string = answer.hookSpecificOutput.additionalContext;
+    assert.ok(text.startsWith("[ChatTrove briefing]"));
+    assert.ok(text.includes("(id claude-code:s2)") && text.includes("it ended with: it weighs the sensor against the model"), text);
+    // Elsewhere, after a compaction, or with input that is not JSON: no output, and never a failure.
+    assert.deepEqual(await run(JSON.stringify({ cwd: "/work/elsewhere", source: "startup" })), { out: "", code: 0 });
+    assert.deepEqual(await run(JSON.stringify({ cwd: "/work/demo", source: "compact" })), { out: "", code: 0 });
+    assert.deepEqual(await run("not json", ["--dir", "/work/nowhere"]), { out: "", code: 0 });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0 (2026-12-07)
+
+Coding agents start each session already knowing what happened in the directory, whichever tool did it.
+
+- `chattrove brief`: a short briefing on the project in the current directory: the latest Claude Code and Codex sessions held there (sub-directories count), what was last asked and how the last answer opened, and web chats that share the project's words. Built by rule from files on this machine; prints nothing when there is nothing to tell.
+- `chattrove hooks install | remove | status`: one session-start hook entry in `~/.claude/settings.json` and `~/.codex/hooks.json` that runs the briefing; nothing else in those files is touched. `--no-web` leaves web chats out, `--days N` sets how far back sessions count.
+- Checked for real: Codex 0.160 with the hook answered, without reading a file, where a Claude Code session had left the work; Claude Code with the hook did the same, and without it answered "I know nothing". Codex loaded the `hooks.json` that `hooks install` wrote and ran the hook. Install, status and remove were run against scratch configuration directories.
+- Not checked: the hook installed in a real `~/.claude/settings.json` and `~/.codex/hooks.json` (the runs passed the same hook definition on the command line), and the review step Codex asks for in `/hooks`, which the Codex runs here skipped with its flag for automation.
+- README: a clip of the briefing at work, drawn from those runs.
+
 ## 1.3.0 (2026-12-06)
 
 Every feature added since 1.0 tried for real, with what that turned up fixed, and a clip of each in the README.

@@ -56,7 +56,7 @@ So you open ChatGPT and scroll. Then Claude. Then Gemini, DeepSeek, Kimi. Each h
 The original conversation opens scrolled to the message that matched, highlighted. It works on pages that only render what is on screen, by walking the conversation until the message appears.
 
 ### 🔁 Carry a chat to another AI
-Claude ran out of room, or you want a second opinion? `Alt+1…5` opens a new chat in ChatGPT, Claude, Gemini, DeepSeek or Kimi with a hand-off note in the message box: what you asked at the start, what you asked along the way, and the last exchanges word for word. `Shift+Enter` adds the same essentials to the chat you are already in. `chattrove continue` does it between Claude Code and Codex. You press send.
+Claude ran out of room, or you want a second opinion? `Alt+1…5` opens a new chat in ChatGPT, Claude, Gemini, DeepSeek or Kimi with a hand-off note in the message box: what you asked at the start, what you asked along the way, and the last exchanges word for word. `Shift+Enter` adds the same essentials to the chat you are already in. `chattrove continue` does it between Claude Code and Codex. You press send. Or skip the step: after `chattrove hooks install`, Claude Code and Codex start each session already briefed on what the other did in that directory.
 
 </td>
 <td width="50%" valign="top">
@@ -223,6 +223,24 @@ The note is put together by rule on your machine: the first request, each later 
 Each note carries one line naming the conversation it continues. When the new conversation is synced, the Library shows the chain: **Continues** and **Continued in**, across assistants. A third leg gets the whole chain in its note: every earlier conversation, oldest first, with what was first asked there.
 
 <p align="center"><img src="docs/assets/chain.gif" width="820" alt="In the Library, a Codex session shows the Claude Code session it continues, and that one links forward"><br><sub><b>The chain, in the Library.</b> Each session links to the one before and the one after.</sub></p>
+
+## 🧭 Start every session knowing what happened
+
+Switching tools should not mean explaining the project again. With the start hook installed, Claude Code and Codex open every session with a short briefing on the directory they start in: the latest sessions held there in either tool, what was last asked and how the last answer opened, and web chats that share the project's words.
+
+```bash
+chattrove hooks install     # once; writes one entry to ~/.claude/settings.json and ~/.codex/hooks.json
+chattrove brief             # see what an agent would be told here
+chattrove hooks remove
+```
+
+<p align="center"><img src="docs/assets/brief.gif" width="820" alt="A new Claude Code session knows nothing of earlier work; after chattrove hooks install, Codex and Claude Code each start already knowing what the other did in the directory"><br><sub><b>No hand-off step at all.</b> Drawn from real runs: Claude Code without the hook, then Codex 0.160 and Claude Code with it, same question.</sub></p>
+
+- The briefing is put together by rule from files on your machine, in about a tenth of a second, and is at most a few hundred words. Nothing new is stored. With nothing to tell, the hook says nothing.
+- It runs at the start of a session only, not after `/clear` or a compaction.
+- It becomes part of what the agent reads, so it goes to that agent's provider like anything you type. Web chats are in it only if you turned on **Also share my web chats**; `chattrove hooks install --no-web` leaves them out regardless.
+- Related web chats are matched by words and labelled as such. The rule is strict on purpose: a chat needs the project's name, or several of its words with one in the title.
+- Codex runs a new hook only after you have reviewed it: open Codex and type `/hooks` once.
 
 ## 🤖 Give your AI tools your chat history (MCP)
 

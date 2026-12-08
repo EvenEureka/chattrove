@@ -56,7 +56,7 @@
 原对话打开后自动滚动到命中的那条消息并高亮。只渲染可见区域的页面也能定位：插件会逐屏查找直到那条消息出现。
 
 ### 🔁 换个 AI 接着聊
-Claude 聊到一半额度用完，或者想换一家问问？`Alt+1…5` 在 ChatGPT、Claude、Gemini、DeepSeek、Kimi 里新开对话，输入框里是一份交接说明：最初的目标、中途提过的要求、最后几轮原文。`Shift+Enter` 把同样的要点插入你正在聊的对话。`chattrove continue` 让 Claude Code 和 Codex 互相接力。发送由你来按。
+Claude 聊到一半额度用完，或者想换一家问问？`Alt+1…5` 在 ChatGPT、Claude、Gemini、DeepSeek、Kimi 里新开对话，输入框里是一份交接说明：最初的目标、中途提过的要求、最后几轮原文。`Shift+Enter` 把同样的要点插入你正在聊的对话。`chattrove continue` 让 Claude Code 和 Codex 互相接力。发送由你来按。也可以连这一步都省掉：运行一次 `chattrove hooks install`，之后 Claude Code 和 Codex 每次开工就已经知道对方在这个目录做过什么。
 
 </td>
 <td width="50%" valign="top">
@@ -223,6 +223,24 @@ chattrove continue "kalman gain"          # 只打印交接说明，贴到哪里
 每份说明带一行标记，写明它接续的是哪条对话。新对话同步进来后，对话库会显示对话链：**接续自** 和 **后续对话**，跨助手。第三段接力的说明里带着整条链：更早的每段对话，从最早开始，各附上当时最初的请求。
 
 <p align="center"><img src="docs/assets/chain.gif" width="820" alt="对话库里，Codex 会话显示它接续的 Claude Code 会话，后者也指向前者"><br><sub><b>对话库里的接力链。</b> 每段会话都连着前一段和后一段。</sub></p>
+
+## 🧭 每次开工都知道之前发生了什么
+
+换工具不该等于把项目重新解释一遍。装上启动钩子后，Claude Code 和 Codex 每次开新会话，都会先拿到一段关于当前目录的简报：这个目录里最近的几次会话（不论哪个工具）、最后一次请求是什么、最后一次回答是怎么开头的，以及和项目用词相同的网页对话。
+
+```bash
+chattrove hooks install     # 只需一次；在 ~/.claude/settings.json 和 ~/.codex/hooks.json 各写一条
+chattrove brief             # 看看 agent 在这个目录会被告知什么
+chattrove hooks remove
+```
+
+<p align="center"><img src="docs/assets/brief.gif" width="820" alt="新开的 Claude Code 会话对之前的工作一无所知；运行 chattrove hooks install 之后，Codex 和 Claude Code 一开工就知道对方在这个目录做过什么"><br><sub><b>连换手这一步都省了。</b> 按真实运行重绘：没装钩子的 Claude Code，然后是装了钩子的 Codex 0.160 和 Claude Code，问的是同一个问题。</sub></p>
+
+- 简报在本机按规则从已有文件生成，大约十分之一秒，最多几百个词。不新增任何存储。没有可说的内容时，钩子什么都不输出。
+- 只在会话开始时运行，`/clear` 或压缩上下文之后不运行。
+- 简报会成为 agent 读到的内容，所以和你输入的任何文字一样会发给该 agent 的服务商。只有当你勾选了 **同时共享网页对话**，网页对话才会出现在简报里；`chattrove hooks install --no-web` 则无论如何都不带。
+- 相关网页对话按用词匹配，并在简报里如实标注。规则故意从严：要么出现项目名，要么命中项目的多个用词且其中一个在标题里。
+- Codex 只在你审阅过之后才运行新钩子：打开 Codex，输入一次 `/hooks`。
 
 ## 🤖 把聊天历史交给你的 AI 工具（MCP）
 

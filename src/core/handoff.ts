@@ -156,7 +156,7 @@ function gist(reply: string, max: number): string {
   return pick.length > max ? pick.slice(0, max - 1).trimEnd() + "…" : pick;
 }
 
-const oneLine = (s: string, max: number) => {
+export const oneLine = (s: string, max: number) => {
   const t = s.replace(/\s+/g, " ").trim();
   return t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t;
 };

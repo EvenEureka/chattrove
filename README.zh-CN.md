@@ -4,7 +4,9 @@
 
 # ChatTrove
 
-### 一个搜索框，搜遍你和所有 AI 聊过的每一句话。
+### 一个搜索框，一份共享记忆，覆盖你用的每一个 AI。
+
+**新功能：自动简报（Auto-Brief）。** 打开 Codex，它已经知道 Claude Code 昨天在这里做了什么。不用换手，不用粘贴，不用上传。
 
 <p>
   <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a>
@@ -35,19 +37,44 @@
 
 </div>
 
+## 🧭 自动简报：别再向每个 AI 重新解释你的项目
+
+昨天你和 Claude Code 干了一下午。今天打开 Codex，它什么都不知道。于是你从头解释一遍，或者到处找东西粘贴。
+
+**有了自动简报，每个编程 agent 开工时就已经了解情况**：这个目录里开过哪些会话（不论哪个工具）、最后问了什么、做到哪停下的，以及你在 ChatGPT、Claude、Gemini 里哪些对话讲的是同一件事。
+
+<p align="center"><img src="docs/assets/brief.gif" width="860" alt="新开的 Claude Code 会话对之前的工作一无所知。运行一次 chattrove hooks install 之后，Codex 和 Claude Code 一开工就知道对方在这个目录做过什么"></p>
+
+```bash
+chattrove hooks install    # 只需一次，全部设置就这一条
+```
+
+| | |
+|---|---|
+| **零步骤** | 不用触发、不用搜索、不用粘贴。你发第一条消息之前，agent 已经读完简报。 |
+| **直接用你已有的历史** | 它读的是 Claude Code 和 Codex 本来就保存的会话文件。不需要事先开启任何记录，昨天的工作从第一次运行起就算数。 |
+| **网页对话也算** | ChatGPT、Claude、Gemini、DeepSeek、Kimi 里和这个项目有关的对话，会和编程会话列在一起。 |
+| **不需要多信任任何东西** | 没有账号，没有云端，没有额外的数据库。在本机按规则生成，约十分之一秒。开源，MIT 协议。 |
+| **真实测过** | 问同一个问题，且不许读文件：没装的 Claude Code 回答“I know nothing”；装了的 Codex 0.160 和 Claude Code 都说出了对方的进度、待办和约束。 |
+
+[工作方式，以及什么内容会发到哪里 →](#-每次开工都知道之前发生了什么)
+
 ## 🤔 痛点
 
 几个月前你问过 AI 这个问题，回答得很好。但是是哪个 AI 来着？
 
-于是你打开 ChatGPT 往下翻，再翻 Claude，再翻 Gemini、DeepSeek、Kimi。每一家有自己的历史、自己的搜索，互相不知道对方的存在。终端里的编程会话更是完全搜不到。
+于是你打开 ChatGPT 往下翻，再翻 Claude，再翻 Gemini、DeepSeek、Kimi。每一家有自己的历史、自己的搜索，互相不知道对方的存在。终端里的编程会话更是完全搜不到。而每换一个工具，新的那个都从零开始。
 
-**ChatTrove 把这些对话全部放到一个搜索框后面，并把你送回原对话里的那一句话。**
+**ChatTrove 把这些对话全部放到一个搜索框后面，把你送回原对话里的那一句话，并让每个编程 agent 知道其他 agent 已经做了什么。**
 
 ## ✨ 功能
 
 <table>
 <tr>
 <td width="50%" valign="top">
+
+### 🧭 自动简报：开工就知情的 agent
+运行一次 `chattrove hooks install`，之后 Claude Code 和 Codex 每次开新会话都会先拿到当前目录的简报：两个工具最近的会话、各自停在哪、相关的网页对话。没有换手这一步。
 
 ### 🔎 一个框，搜所有 AI
 `Alt+Shift+F` 在当前网页上方弹出搜索面板。敲几个词，七个助手的结果一起出来；选中某条时，右侧直接显示命中那句话的上下文，不用打开就能确认。
@@ -233,8 +260,6 @@ chattrove hooks install     # 只需一次；在 ~/.claude/settings.json 和 ~/.
 chattrove brief             # 看看 agent 在这个目录会被告知什么
 chattrove hooks remove
 ```
-
-<p align="center"><img src="docs/assets/brief.gif" width="820" alt="新开的 Claude Code 会话对之前的工作一无所知；运行 chattrove hooks install 之后，Codex 和 Claude Code 一开工就知道对方在这个目录做过什么"><br><sub><b>连换手这一步都省了。</b> 按真实运行重绘：没装钩子的 Claude Code，然后是装了钩子的 Codex 0.160 和 Claude Code，问的是同一个问题。</sub></p>
 
 - 简报在本机按规则从已有文件生成，大约十分之一秒，最多几百个词。不新增任何存储。没有可说的内容时，钩子什么都不输出。
 - 只在会话开始时运行，`/clear` 或压缩上下文之后不运行。

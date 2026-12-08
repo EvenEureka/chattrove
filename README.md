@@ -4,7 +4,9 @@
 
 # ChatTrove
 
-### One search box for every conversation you ever had with an AI.
+### One search box, and one shared memory, for every AI you use.
+
+**New: Auto-Brief.** Open Codex and it already knows what Claude Code did here yesterday. No hand-off, no paste, no upload.
 
 <p>
   <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a>
@@ -35,19 +37,44 @@
 
 </div>
 
+## 🧭 Auto-Brief: stop re-explaining your project to every AI
+
+You worked with Claude Code yesterday. Today you open Codex, and it knows nothing. So you explain it all again, or go looking for something to paste.
+
+**With Auto-Brief, every coding agent starts the session already briefed**: which sessions were held in this directory, in whichever tool, what was last asked, where the work stopped, and which of your ChatGPT, Claude or Gemini chats are about the same thing.
+
+<p align="center"><img src="docs/assets/brief.gif" width="860" alt="A new Claude Code session knows nothing of earlier work. After one chattrove hooks install, Codex and Claude Code each start already knowing what the other did in the directory"></p>
+
+```bash
+chattrove hooks install    # once. That is the whole setup.
+```
+
+| | |
+|---|---|
+| **Zero steps** | Nothing to trigger, search or paste. The agent is briefed before your first message. |
+| **Works on the history you already have** | It reads the session files Claude Code and Codex already keep. Nothing had to be switched on beforehand, and yesterday's work counts from the first run. |
+| **Web chats count too** | A ChatGPT, Claude, Gemini, DeepSeek or Kimi chat about the same project is listed next to the coding sessions. |
+| **Nothing new to trust** | No account, no cloud, no extra database. Built by rule on your machine in about a tenth of a second. Open source, MIT. |
+| **Tried for real** | Asked the same question without reading a file: Claude Code without it said "I know nothing"; Codex 0.160 and Claude Code with it each reported the other's progress, open items and constraints. |
+
+[How it works, and what it sends where →](#-start-every-session-knowing-what-happened)
+
 ## 🤔 The problem
 
 You asked an AI about this months ago. The answer was good. Which AI was it?
 
-So you open ChatGPT and scroll. Then Claude. Then Gemini, DeepSeek, Kimi. Each has its own history, its own search, and none of them knows about the others. The coding sessions in your terminal are not searchable at all.
+So you open ChatGPT and scroll. Then Claude. Then Gemini, DeepSeek, Kimi. Each has its own history, its own search, and none of them knows about the others. The coding sessions in your terminal are not searchable at all. And every time you switch tools, the new one starts from zero.
 
-**ChatTrove puts every one of those conversations behind a single search box, and takes you back to the exact sentence.**
+**ChatTrove puts every one of those conversations behind a single search box, takes you back to the exact sentence, and tells each coding agent what the others already did.**
 
 ## ✨ What you get
 
 <table>
 <tr>
 <td width="50%" valign="top">
+
+### 🧭 Auto-Brief: agents that already know
+After one `chattrove hooks install`, Claude Code and Codex start every session with a briefing on the directory: the latest sessions there in either tool, where each stopped, and related web chats. No hand-off step.
 
 ### 🔎 One box, every AI
 `Alt+Shift+F` opens a search panel over whatever page you are on. Type a few words: results from seven assistants come back together, and the matching part of the selected conversation shows beside the list before you open anything.
@@ -233,8 +260,6 @@ chattrove hooks install     # once; writes one entry to ~/.claude/settings.json 
 chattrove brief             # see what an agent would be told here
 chattrove hooks remove
 ```
-
-<p align="center"><img src="docs/assets/brief.gif" width="820" alt="A new Claude Code session knows nothing of earlier work; after chattrove hooks install, Codex and Claude Code each start already knowing what the other did in the directory"><br><sub><b>No hand-off step at all.</b> Drawn from real runs: Claude Code without the hook, then Codex 0.160 and Claude Code with it, same question.</sub></p>
 
 - The briefing is put together by rule from files on your machine, in about a tenth of a second, and is at most a few hundred words. Nothing new is stored. With nothing to tell, the hook says nothing.
 - It runs at the start of a session only, not after `/clear` or a compaction.

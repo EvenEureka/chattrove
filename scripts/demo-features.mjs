@@ -492,7 +492,7 @@ try {
     await lib.click("#rvAcceptAgreed");
     await lib.waitForSelector('.rv-card[data-decision="accept"]');
     await lib.waitForTimeout(300);
-    await c.page(lib, 2000, { label: "accept what two or more agree on, in one click", addr: "ChatTrove · Library" });
+    await c.page(lib, 2000, { label: "accept what two or more reviewers back, in one click", addr: "ChatTrove · Library" });
     for (const text of ["Thank you for your time", "Thank you for your time"]) {
       await lib.locator('.rv-card:not([data-decision="dismiss"])', { hasText: text }).first().locator(".rv-dismiss").click();
       await lib.waitForTimeout(200);
@@ -522,6 +522,63 @@ try {
     await lib.waitForTimeout(400);
     await c.page(lib, 3600, { label: "and a tally of whose comments you actually take", addr: "ChatTrove · Library" });
     c.done();
+
+    // ---- cross-check, on the same review. The verdicts are written by hand. ----
+    const x = clip("crosscheck");
+    await lib.click(".rv-row");
+    await lib.waitForSelector("#rvCross");
+    await lib.locator(".rv-bar .seg button", { hasText: "All" }).click();
+    await lib.evaluate(() => (document.querySelector(".rv-cards").scrollTop = 0));
+    await lib.waitForTimeout(500);
+    await x.page(lib, 2200, { label: "three reviews are in · do the reviewers agree with each other?", addr: "ChatTrove · Library" });
+    await lib.click("#rvCross");
+    for (let i = 0; i < 50 && !(await stored("handoff:gemini"))?.text?.includes("crosscheck"); i++) await lib.waitForTimeout(100);
+    const asked = { chatgpt: (await stored("handoff:chatgpt")).text, claude: (await stored("handoff:claude")).text, gemini: (await stored("handoff:gemini")).text };
+    await x.page(lib, 1600, { label: "Cross-check", addr: "ChatTrove · Library" });
+    await closeSites();
+    const xtab = await boxOf("chatgpt", "(ChatTrove · crosscheck ");
+    await x.page(xtab, 4200, { label: "ChatGPT gets the others' comments as Reviewer A and B · no names · you press send", addr: "a new chat in ChatGPT" });
+    await xtab.close();
+    await closeSites();
+    await worker.evaluate(() => chrome.storage.local.remove(["handoff:claude", "handoff:gemini", "handoff:chatgpt"]));
+    const line = (source, has, verdict) => `[${new RegExp(`\\[(c[a-z0-9]{5})\\][^\\n]*${has}`).exec(asked[source])[1]}] ${verdict}`;
+    const verdicts = {
+      chatgpt: [
+        line("chatgpt", "Nearly every candidate says this", "agree — it tells the interviewer nothing they can follow up on."),
+        line("chatgpt", "where you sat", "agree — the sentence names a team, not a contribution."),
+        line("chatgpt", "A cover-letter closing", "agree — it is written language, not spoken."),
+        line("chatgpt", "graduation date", "disagree — that is on the résumé; a spoken introduction should stay short."),
+        line("chatgpt", "Three stock adjectives", "agree — one trait with an example is stronger."),
+        line("chatgpt", "Generic. Name the kind of problem", "agree — it would fit any company."),
+      ],
+      claude: [
+        line("claude", "Has got", "partly — “has got” is fine when spoken; only “many people around the world” should go."),
+        line("claude", "shown through an example", "agree — listed qualities are discounted."),
+        line("claude", "graduation date", "disagree — it interrupts the opening; they will ask if they need it."),
+        line("claude", "Quantify it", "agree — the number is what gets remembered."),
+        line("claude", "Generic. Name the kind of problem", "agree — the goal sentence is where to be specific."),
+      ],
+      gemini: [
+        line("gemini", "Grammar: this should be", "agree — a plain error."),
+        line("gemini", "Has got", "agree — tighten it and keep the number."),
+        line("gemini", "where you sat", "agree — say what you built."),
+        line("gemini", "A cover-letter closing", "partly — shorten it to a plain “thanks” instead of cutting it."),
+      ],
+    };
+    await lib.bringToFront();
+    await lib.setInputFiles("#file", await bundleOf("verdicts.ndjson", Object.entries(verdicts).map(([source, lines]) => conv(source, `rx-${source}`, "Cross-check", [asked[source], lines.join("\n")], 0, { url: homes[source] }))));
+    await lib.waitForFunction(() => document.querySelectorAll(".rv-vote").length >= 15);
+    await lib.locator(".rv-card", { hasText: "graduation date" }).scrollIntoViewIfNeeded();
+    await lib.evaluate(() => (document.querySelector(".rv-cards").scrollTop = 0));
+    await lib.waitForTimeout(500);
+    await x.page(lib, 4200, { label: "their verdicts land on each comment: who agrees, who objects and why", addr: "ChatTrove · Library" });
+    await lib.locator(".rv-bar .seg button", { hasText: "Contested" }).click();
+    await lib.waitForTimeout(500);
+    await x.page(lib, 4200, { label: "Contested: only the comments another reviewer pushed back on", addr: "ChatTrove · Library" });
+    await lib.locator(".rv-bar .seg button", { hasText: "Backed" }).click();
+    await lib.waitForTimeout(500);
+    await x.page(lib, 3200, { label: "Backed by 2+: flagged by two reviewers, or endorsed in the cross-check", addr: "ChatTrove · Library" });
+    x.done();
   }
 } finally {
   server.close();

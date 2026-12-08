@@ -487,3 +487,113 @@ export function scorecard(rounds: { board: Board; decisions: Decisions }[]): Sco
   }
   return [...by.values()].sort((a, b) => b.accepted - a.accepted || b.comments - a.comments);
 }
+
+// ── Cross-check: reviewers on each other's comments, names hidden ────────────
+
+const CROSS = /\(ChatTrove · crosscheck ([a-z0-9]{4,16})\)/;
+export const crossMark = (id: string) => `(ChatTrove · crosscheck ${id})`;
+
+/** A short name for a comment that gives away neither its author nor its place in anyone's list. */
+export const crossLabel = (key: string) => "c" + hash("x" + key).padStart(6, "0").slice(-5);
+
+export type Verdict = "agree" | "partly" | "disagree";
+export interface Vote {
+  /** The comment voted on. */
+  key: string;
+  by: Source;
+  verdict: Verdict;
+  why: string;
+}
+
+/**
+ * Asks one reviewer what it makes of the comments the others gave. Authors are
+ * shown as "Reviewer A", "Reviewer B"; its own comments are left out. Null when
+ * nobody else has commented.
+ */
+export function crossPrompt(b: Board, forSource: Source, id: string): string | null {
+  const others = b.comments.filter((c) => c.source !== forSource);
+  if (others.length === 0) return null;
+  const zh = mostlyCJK(b.draft);
+  const alias = new Map<Source, string>();
+  for (const c of others) if (!alias.has(c.source)) alias.set(c.source, String.fromCharCode(65 + alias.size));
+  const rows = others.map((c) => {
+    const who = zh ? `审阅者 ${alias.get(c.source)}` : `Reviewer ${alias.get(c.source)}`;
+    const where = c.quote ? `"${oneLine(c.quote, 160)}"` : zh ? "（全文）" : "(whole text)";
+    return `[${crossLabel(c.key)}] (${who}) ${where}${zh ? "：" : ": "}${oneLine(c.text, 420)}`;
+  });
+  const head = zh
+    ? [
+        "我请了几位审阅者给下面这段文字提意见。以下是其他审阅者的意见（隐去了名字）。请逐条告诉我你是否同意。",
+        "",
+        "每条意见回复一行，格式严格如下：",
+        "[编号] 同意 / 部分同意 / 不同意 — 一句话理由",
+        "请就事论事地判断每条意见，即使它和你自己的看法冲突。不要添加其他内容。",
+      ]
+    : [
+        "I asked several reviewers for comments on the text below. Here are the comments of the other reviewers, with their names left out. Tell me, for each one, whether you agree.",
+        "",
+        "Reply with one line per comment, in exactly this form:",
+        "[id] agree / partly / disagree — one sentence saying why",
+        "Judge each comment on its merits, also where it goes against what you would say yourself. Add nothing else.",
+      ];
+  return [...head, "", zh ? "意见：" : "Comments:", ...rows, "", "<text>", b.draft, "</text>", "", crossMark(id)].join("\n");
+}
+
+const VERDICTS: [RegExp, Verdict][] = [
+  [/^(disagree|不同意|反对)/i, "disagree"],
+  [/^(partly|partially|partial|部分同意|部分)/i, "partly"],
+  [/^(agree|同意)/i, "agree"],
+];
+
+/** The verdict lines of one answer: `[c1a2b] agree — why`, with some tolerance for decoration. */
+export function parseVotes(reply: string): { label: string; verdict: Verdict; why: string }[] {
+  const out: { label: string; verdict: Verdict; why: string }[] = [];
+  for (const line of reply.split("\n")) {
+    const m = /^[\s>*\-•\d.)]*\**\[?(c[a-z0-9]{5})\]?\**\s*[:：\-–—]?\s*\**\s*(.*)$/.exec(line);
+    if (!m) continue;
+    const rest = m[2];
+    const v = VERDICTS.find(([re]) => re.test(rest));
+    if (!v) continue;
+    const why = rest
+      .replace(v[0], "")
+      .replace(/^[\s*_]*[—–\-:：,，.。;；]?\s*/, "")
+      .trim();
+    out.push({ label: m[1], verdict: v[1], why });
+  }
+  return out;
+}
+
+export interface CrossState {
+  /** Who was asked, and whether they have answered. */
+  asked: { source: Source; conv: string; answered: boolean }[];
+  votes: Vote[];
+}
+
+/** What the reviewers said of each other's comments in review `id`, read from the library. */
+export function findCross(conversations: Conversation[], id: string, b: Board): CrossState {
+  const byLabel = new Map(b.comments.map((c) => [crossLabel(c.key), c]));
+  const state: CrossState = { asked: [], votes: [] };
+  const seen = new Set<string>();
+  for (const c of [...conversations].sort((x, y) => y.updatedAt - x.updatedAt)) {
+    const i = c.messages.findIndex((m) => m.role === "user" && m.text.includes("(ChatTrove · crosscheck ") && CROSS.exec(m.text)?.[1] === id);
+    if (i < 0) continue;
+    const replies: string[] = [];
+    for (let j = i + 1; j < c.messages.length && c.messages[j].role === "assistant"; j++) replies.push(c.messages[j].text);
+    state.asked.push({ source: c.source, conv: c.id, answered: replies.length > 0 });
+    for (const v of parseVotes(replies.join("\n"))) {
+      const target = byLabel.get(v.label);
+      // A reviewer has no vote on its own comment, and one vote per comment: the newest conversation wins.
+      if (!target || target.source === c.source || seen.has(`${c.source}|${target.key}`)) continue;
+      seen.add(`${c.source}|${target.key}`);
+      state.votes.push({ key: target.key, by: c.source, verdict: v.verdict, why: v.why });
+    }
+  }
+  return state;
+}
+
+/** Reviewers who back a comment: those with a comment on the same words, and those who agreed with it when asked. */
+export function backing(b: Board, c: ReviewComment, votes: Vote[]): Source[] {
+  const out = new Set(agreeing(b, c));
+  for (const v of votes) if (v.key === c.key && v.verdict === "agree") out.add(v.by);
+  return [...out];
+}

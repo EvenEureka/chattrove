@@ -166,3 +166,34 @@ test("comments on the same words are one point in the instruction", () => {
   assert.match(note, /## Apply\n1\. "My work improved the click-through rate\.":\n   - (ChatGPT: Give a number\.\n   - Claude: by how much\?|Claude: by how much\?\n   - ChatGPT: Give a number\.)\n2\. "a open-source": should be "an open-source"\. \(Claude\)\n/);
   assert.equal((note.match(/^\d+\. /gm) ?? []).length, 2);
 });
+
+test("reviewers are asked about each other's comments without names, and their verdicts are read back", async () => {
+  const { backing, crossLabel, crossPrompt, findCross, parseVotes } = await import("../src/core/review.ts");
+  const b = board(DRAFT, [
+    { source: "claude", conv: "claude:1", text: '1. "very passionate about machine learning" — cliché.\n2. "a open-source" should be "an open-source".' },
+    { source: "chatgpt", conv: "chatgpt:1", text: '1. "My work improved the click-through rate." Give a number.' },
+  ]);
+  const [cliche, article, number] = ["cliché", "an open-source", "Give a number"].map((t) => b.comments.find((c) => c.text.includes(t))!);
+  const forChatgpt = crossPrompt(b, "chatgpt", "abc123")!;
+  // ChatGPT is shown Claude's two comments, not its own, and no name.
+  assert.ok(forChatgpt.includes(`[${crossLabel(cliche.key)}] (Reviewer A) "very passionate about machine learning": cliché.`));
+  assert.ok(forChatgpt.includes(`[${crossLabel(article.key)}]`));
+  assert.ok(!forChatgpt.includes(crossLabel(number.key)));
+  assert.ok(!/Claude|ChatGPT/.test(forChatgpt));
+  assert.ok(forChatgpt.endsWith("(ChatTrove · crosscheck abc123)"));
+  assert.equal(crossPrompt(board(DRAFT, [{ source: "claude", conv: "claude:1", text: '1. "a open-source" fix.' }]), "claude", "abc123"), null);
+
+  const answer = [`[${crossLabel(cliche.key)}] disagree — it is honest and short.`, `**[${crossLabel(article.key)}]** Agree: plain grammar.`, `- ${crossLabel(number.key)}: partly, a range is enough.`, "[czzzzz] agree — no such comment"].join("\n");
+  assert.deepEqual(
+    parseVotes(answer).map((v) => [v.verdict, v.why]),
+    [["disagree", "it is honest and short."], ["agree", "plain grammar."], ["partly", "a range is enough."], ["agree", "no such comment"]],
+  );
+  assert.deepEqual(parseVotes("[cabcde] 不同意 — 太空泛\n[cabcdf] 部分同意：可以更短\n[cabcdg] 同意").map((v) => v.verdict), ["disagree", "partly", "agree"]);
+
+  const state = findCross([conv("chatgpt", "x1", [forChatgpt, answer]), conv("claude", "x2", [crossPrompt(b, "claude", "abc123")!]), conv("gemini", "x3", ["hi", "hello"])], "abc123", b);
+  assert.deepEqual(state.asked.map((a) => [a.source, a.answered]).sort(), [["chatgpt", true], ["claude", false]]);
+  // The vote on its own comment and the one on an unknown comment are dropped.
+  assert.deepEqual(state.votes.map((v) => [v.key, v.by, v.verdict]).sort(), [[article.key, "chatgpt", "agree"], [cliche.key, "chatgpt", "disagree"]].sort());
+  assert.deepEqual(backing(b, article, state.votes), ["chatgpt"]);
+  assert.deepEqual(backing(b, cliche, state.votes), []);
+});

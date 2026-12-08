@@ -1,5 +1,5 @@
 import { HANDOFF_TARGETS } from "../../core/handoff.ts";
-import { agreeing, type Board, board, type Decision, type Decisions, decisionNote, findReviews, type FoundReview, newReviewId, type ReviewComment, reviewPrompt, reviewRequest, revisedText, scorecard, type Settled, settledFrom } from "../../core/review.ts";
+import { agreeing, backing, type Board, board, crossPrompt, findCross, type Decision, type Decisions, decisionNote, findReviews, type FoundReview, newReviewId, type ReviewComment, reviewPrompt, reviewRequest, revisedText, scorecard, type Settled, settledFrom } from "../../core/review.ts";
 import { type Conversation, type Source, SOURCE_LABEL } from "../../core/types.ts";
 import type { Handoff } from "../content/handoff.ts";
 import { el, fmtShort, onSyncedOrigin, tile } from "./common.ts";
@@ -39,7 +39,7 @@ export interface ReviewHost {
 }
 
 type View = { kind: "home" } | { kind: "compose"; parent?: string } | { kind: "board"; id: string };
-type Filter = "all" | "agreed" | "open";
+type Filter = "all" | "agreed" | "contested" | "open";
 
 export function mountReview(host: ReviewHost) {
   let view: View | null = null;
@@ -75,16 +75,18 @@ export function mountReview(host: ReviewHost) {
   }
 
   /** Leaves text for the message box of each assistant and opens a new chat there. Nothing is sent. */
-  async function putInto(targets: Source[], text: string): Promise<void> {
-    await navigator.clipboard.writeText(text).catch(() => {});
+  async function putEach(texts: Partial<Record<Source, string>>): Promise<void> {
+    const targets = Object.keys(texts) as Source[];
+    if (targets.length === 1) await navigator.clipboard.writeText(texts[targets[0]]!).catch(() => {});
     const set: Record<string, Handoff> = {};
-    for (const s of targets) set[`handoff:${s}`] = { target: s, text, at: Date.now() };
+    for (const s of targets) set[`handoff:${s}`] = { target: s, text: texts[s]!, at: Date.now() };
     await chrome.storage.local.set(set);
     for (const s of targets) {
       const to = HANDOFF_TARGETS.find((x) => x.source === s);
       if (to) await chrome.tabs.create({ url: await onSyncedOrigin(s, to.url), active: false });
     }
   }
+  const putInto = (targets: Source[], text: string) => putEach(Object.fromEntries(targets.map((s) => [s, text])));
 
   // ---------- home: start a review, past reviews, scorecard ----------
 
@@ -195,6 +197,7 @@ export function mountReview(host: ReviewHost) {
     if (!x) return renderHome();
     const { review, found } = x;
     const b = boardOf(review, found);
+    const cross = findCross(host.library(), review.id, b);
     const keep = host.detail.querySelector<HTMLElement>(".rv-cols")?.scrollTop ?? 0;
     const keepDraft = host.detail.querySelector<HTMLElement>(".rv-draft")?.scrollTop ?? 0;
 
@@ -225,6 +228,30 @@ export function mountReview(host: ReviewHost) {
       setTimeout(() => (check.disabled = false), 1500);
     };
     status.append(check);
+    // Cross-check: each reviewer is shown the others' comments, without names, and asked whether it agrees.
+    const reviewers = [...new Set(b.comments.map((c) => c.source))];
+    if (reviewers.length > 1) {
+      const xb = el("button", undefined, t("rvCross"));
+      xb.id = "rvCross";
+      xb.type = "button";
+      xb.title = t("rvCrossHelp");
+      xb.onclick = async () => {
+        const texts: Partial<Record<Source, string>> = {};
+        for (const s of reviewers) {
+          const text = crossPrompt(b, s, review.id);
+          if (text) texts[s] = text;
+        }
+        await putEach(texts);
+        notice = t("rvCrossPlaced", { n: Object.keys(texts).length });
+        renderBoard(id);
+      };
+      status.append(xb);
+      if (cross.asked.length) {
+        const who = new Set(cross.asked.map((a) => a.source));
+        const done = new Set(cross.asked.filter((a) => a.answered).map((a) => a.source));
+        status.append(el("span", "rv-cross-state", t("rvCrossState", { a: done.size, n: who.size, v: cross.votes.length })));
+      }
+    }
     if (b.comments.length) {
       const next = el("button", undefined, t("rvNext"));
       next.id = "rvNext";
@@ -254,15 +281,19 @@ export function mountReview(host: ReviewHost) {
     // The bar: what is decided, and where the decisions go.
     const accepted = b.comments.filter((c) => review.decisions[c.key] === "accept").length;
     const dismissed = b.comments.filter((c) => review.decisions[c.key] === "dismiss").length;
-    const agreedKeys = b.comments.filter((c) => agreeing(b, c).length > 0).map((c) => c.key);
+    // Backed by another reviewer: a comment of theirs on the same words, or their "agree" in the cross-check.
+    const agreedKeys = b.comments.filter((c) => backing(b, c, cross.votes).length > 0).map((c) => c.key);
+    const contestedKeys = b.comments.filter((c) => cross.votes.some((v) => v.key === c.key && v.verdict !== "agree")).map((c) => c.key);
     const bar = el("div", "rv-bar");
     if (b.comments.length) {
       const filters = el("div", "seg");
       for (const [f, label, n] of [
         ["all", t("rvFilterAll"), b.comments.length],
         ["agreed", t("rvFilterAgreed"), agreedKeys.length],
+        ["contested", t("rvFilterContested"), contestedKeys.length],
         ["open", t("rvFilterOpen"), b.comments.length - accepted - dismissed],
       ] as [Filter, string, number][]) {
+        if (f === "contested" && cross.votes.length === 0) continue;
         const fb = el("button", undefined, `${label} ${n}`);
         fb.type = "button";
         fb.setAttribute("aria-pressed", String(filter === f));
@@ -345,7 +376,7 @@ export function mountReview(host: ReviewHost) {
       draft.append(legend);
     }
 
-    const shown = (c: ReviewComment) => filter === "all" || (filter === "agreed" ? agreedKeys.includes(c.key) : !review.decisions[c.key]);
+    const shown = (c: ReviewComment) => filter === "all" || (filter === "agreed" ? agreedKeys.includes(c.key) : filter === "contested" ? contestedKeys.includes(c.key) : !review.decisions[c.key]);
     const card = (c: ReviewComment): HTMLElement => {
       const box = el("div", "rv-card");
       box.dataset.source = c.source;
@@ -382,7 +413,21 @@ export function mountReview(host: ReviewHost) {
         ab.onclick = () => decide([c.key], d);
         acts.append(ab);
       }
-      box.append(body, acts);
+      box.append(body);
+      const votes = cross.votes.filter((v) => v.key === c.key);
+      if (votes.length) {
+        const row = el("div", "rv-votes");
+        for (const v of votes) {
+          const chip = el("span", `rv-vote ${v.verdict}`);
+          chip.dataset.source = v.by;
+          chip.append(tile(v.by), `${SOURCE_LABEL[v.by]} ${t(v.verdict === "agree" ? "rvAgrees" : v.verdict === "partly" ? "rvPartly" : "rvDisagrees")}`);
+          if (v.why && v.verdict !== "agree") chip.append(el("span", "why", v.why));
+          else if (v.why) chip.title = v.why;
+          row.append(chip);
+        }
+        box.append(row);
+      }
+      box.append(acts);
       box.onmouseenter = () => marksOf.get(c.key)?.forEach((m) => m.classList.add("on"));
       box.onmouseleave = () => marksOf.get(c.key)?.forEach((m) => m.classList.remove("on"));
       cardOf.set(c.key, box);

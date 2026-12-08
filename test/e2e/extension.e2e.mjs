@@ -559,6 +559,33 @@ try {
     assert.equal(await page.locator(".rv-cards h3").count(), 2);
     assert.equal(await page.locator(".rv-also").count(), 2);
 
+    // Cross-check: each reviewer is left the other's comments, without names; its verdicts show on the cards.
+    assert.equal(await page.locator(".rv-bar .seg button").count(), 3);
+    await page.click("#rvCross");
+    const crossForChatgpt = (await waitStored("handoff:chatgpt", "(ChatTrove · crosscheck ")).text;
+    const crossForClaude = (await waitStored("handoff:claude", "(ChatTrove · crosscheck ")).text;
+    assert.notEqual(crossForChatgpt, crossForClaude);
+    assert.ok(crossForChatgpt.includes("a cliché.") && !crossForChatgpt.includes("Give a number."));
+    assert.ok(crossForClaude.includes("Give a number.") && !crossForClaude.includes("a cliché."));
+    assert.ok(!/Claude|ChatGPT/.test(crossForChatgpt + crossForClaude));
+    await closeOpened();
+    const labelOf = (has) => new RegExp(`\\[(c[a-z0-9]{5})\\][^\\n]*${has}`).exec(crossForChatgpt)[1];
+    const verdicts = join(work, "verdicts.ndjson");
+    const crossed = conv("chatgpt", "rvx1", "Cross-check", [crossForChatgpt, `[${labelOf("a cliché")}] disagree — it is short and honest.\n[${labelOf("by how much")}] agree — a number is what they remember.\n[${labelOf("list of adjectives")}] partly — true of the last paragraph only.`], 0, { url: "https://chatgpt.com/c/rvx1" });
+    await writeFile(verdicts, [JSON.stringify({ format: "chattrove-bundle", version: 1 }), JSON.stringify(crossed)].join("\n"));
+    await page.setInputFiles("#file", verdicts);
+    await page.waitForFunction(() => document.querySelectorAll(".rv-vote").length === 3);
+    assert.equal(await page.locator(".rv-card").count(), 6);
+    assert.match(await page.locator(".rv-card", { hasText: "cliché" }).locator(".rv-vote.disagree").textContent(), /ChatGPT disagrees.*short and honest/);
+    assert.equal(await page.locator(".rv-vote.agree").count(), 1);
+    assert.equal(await page.locator(".rv-vote.partly").count(), 1);
+    assert.match(await page.textContent(".rv-cross-state"), /1 of 1 .*3 /);
+    // The contested ones can be looked at alone.
+    await page.locator(".rv-bar .seg button", { hasText: "Contested 2" }).click();
+    await page.waitForFunction(() => document.querySelectorAll(".rv-card").length === 2);
+    await page.locator(".rv-bar .seg button", { hasText: "All" }).click();
+    await page.waitForFunction(() => document.querySelectorAll(".rv-card").length === 6);
+
     // Accept what two reviewers agree on, dismiss one, and hand one instruction to an assistant.
     assert.equal(await page.locator(".rv-send").first().isDisabled(), true);
     await page.click("#rvAcceptAgreed");
@@ -595,7 +622,7 @@ try {
     await closeOpened();
 
     // A conversation that carries a review request links to its board.
-    await page.fill("#q", "Reads like a list of adjectives");
+    await page.fill("#q", "words that are not there at all");
     await page.waitForFunction(() => document.querySelectorAll("#results li[data-source]").length === 1);
     await page.click("#results li");
     await page.click(".rv-open");

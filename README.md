@@ -73,11 +73,14 @@ You want Claude, ChatGPT and Gemini to each check your résumé or self-introduc
 |---|---|
 | **Paste once** | Library → **Review**. The request is written into a new chat of each assistant you pick. You press send; ChatTrove never does. |
 | **Comments on your words** | The request asks each reviewer to quote the words a comment is about. ChatTrove finds that quote in your text and puts the comment there. A sentence three reviewers flagged is darker than one a single reviewer flagged. |
-| **Decide, then one instruction** | Accept or dismiss each comment, or accept everything two or more reviewers agree on in one click. "Send decisions to" writes a single note: apply these, leave those, change nothing else. Two reviewers on the same sentence become one point. |
+| **Decide, then one instruction** | Accept or dismiss each comment, or accept everything two or more reviewers back in one click. "Send decisions to" writes a single note: apply these, leave those, change nothing else. Two reviewers on the same sentence become one point. |
 | **Reviewers remember your "no"** | The next round starts from the rewrite, filled in for you, and tells every reviewer which points you already turned down. |
+| **Cross-check, names hidden** | One click asks each reviewer what it makes of the others' comments, shown to it as "Reviewer A" and "Reviewer B". Their verdicts land on each comment: who agrees, who objects and why. "Contested" lists the ones a reviewer pushed back on. |
 | **Your own scorecard** | A tally of whose comments you accept, and who caught things nobody else did. |
 | **Your subscriptions, your machine** | It runs in the official web apps you are signed in to. No API key. Comments are matched by string search in your browser; no model is called to merge them. |
-| **Tried for real** | A whole review ran in a sandbox: the extension, stand-in ChatGPT and Claude sites where send is pressed, and real models answering (`scripts/sandbox-review.mjs`). Every passage comment landed on the exact words (18 of 18, and 19 of 19 in another run). The rewrite left the dismissed sentences alone, and in round two neither reviewer raised them again. On the real chatgpt.com, claude.ai and gemini.google.com the request went into the message box whole, once, unsent. |
+| **Tried for real** | A whole review ran in a sandbox: the extension, stand-in ChatGPT and Claude sites where send is pressed, and real models answering (`scripts/sandbox-review.mjs`). Every passage comment landed on the exact words (18 of 18, and 19 of 19 in another run). The rewrite left the dismissed sentences alone, and in round two neither reviewer raised them again. In the cross-check, each model got the other's comments with no name in the request, and all 21 verdicts landed on the right comments. On the real chatgpt.com, claude.ai and gemini.google.com the request went into the message box whole, once, unsent. |
+
+<p align="center"><img src="docs/assets/crosscheck.gif" width="860" alt="On the review board, Cross-check puts the other reviewers' comments, labelled Reviewer A and Reviewer B, into ChatGPT's message box; the verdicts of all three reviewers then show on each comment; the Contested filter lists the comments a reviewer pushed back on"><br><sub><b>Cross-check.</b> Each reviewer judges the others' comments without knowing whose they are.</sub></p>
 
 ## 🤔 The problem
 
@@ -395,7 +398,7 @@ As of December 2026, from each project's README:
 - [ ] Faster first-time indexing for search by meaning (WebGPU)
 - [x] Export the whole library as Markdown
 - [x] Review Board: one text reviewed by several assistants
-- [ ] Review Board: reviewers comment on each other's points, names hidden
+- [x] Review Board: reviewers judge each other's comments, names hidden
 
 ## ⭐ If it saved you a scroll
 

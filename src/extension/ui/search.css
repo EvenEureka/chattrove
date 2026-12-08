@@ -445,3 +445,13 @@ body.reviewing #chips { display: none; }
 .rv-status button { padding: 3px 11px; font-size: 12.5px; }
 .rv-status .rv-chip { padding: 3px 12px 3px 4px; }
 body.reviewing #panel { display: none; }
+.rv-cross-state { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.rv-votes { display: flex; flex-direction: column; gap: 5px; margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.rv-vote { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #2f7d4f; }
+.rv-vote .tile { width: 16px; height: 16px; border-radius: 50%; }
+.rv-vote::before { content: "✓"; }
+.rv-vote.partly { color: #a8741a; }
+.rv-vote.partly::before { content: "≈"; }
+.rv-vote.disagree { color: var(--danger); }
+.rv-vote.disagree::before { content: "✕"; }
+.rv-vote .why { flex-basis: 100%; font-weight: 400; color: var(--muted); padding-left: 17px; line-height: 1.45; }

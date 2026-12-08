@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.0 (2026-12-07)
+
+Cross-check: the reviewers on each other's comments, names hidden.
+
+- On the board, **Cross-check** writes a request into each reviewer's message box: the comments of the other reviewers, labelled "Reviewer A", "Reviewer B", each with a short id, and the instruction to answer `[id] agree / partly / disagree — why`. A reviewer is not shown its own comments. You press send.
+- The verdicts come back through sync and land on the comment they are about: who agrees, who objects and why.
+- "Backed by 2+" now counts a comment another reviewer agreed with, next to one two reviewers both raised. "Contested" shows the comments another reviewer agreed with only in part or not at all.
+- Checked in the sandbox with real models (Codex and Claude Code as the two reviewers): each was sent the other's 10 and 11 comments with no name in the request; all 21 verdict lines were read back onto the right cards (15 agree, 6 partly, none disagree); the rest of the review ran on as before, with the second round raising none of the dismissed points.
+- Not checked: the real web apps past the message box, as before. Whether models are less agreeable with a third reviewer in the mix: the sandbox has two.
+- README: a clip of a cross-check. Its verdicts are written by hand.
+
 ## 1.5.1 (2026-12-07)
 
 A whole review run in a sandbox, and what it turned up.

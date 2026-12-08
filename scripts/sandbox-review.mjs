@@ -226,6 +226,33 @@ try {
   await lib.screenshot({ path: join(out, "board-round1.png") });
   note("replies came back through sync onto the board", { cards: b1.cards, by: b1.by, approximate: b1.approx, passagesWithTwoReviewers: b1.agreedPassages.length });
 
+  // ---- cross-check: each model is sent the other's comments without names, and votes on them ----
+  await lib.click("#rvCross");
+  await Promise.all([sendFrom("chatgpt", "(ChatTrove · crosscheck "), sendFrom("claude", "(ChatTrove · crosscheck ")]);
+  const asked = {};
+  for (const site of ["chatgpt", "claude"]) {
+    const request = [...sites[site].values()].pop().messages[0].text;
+    writeFileSync(join(out, `crosscheck-request-${site}.md`), request);
+    asked[site] = { comments: (request.match(/^\[c[a-z0-9]{5}\]/gm) ?? []).length, namesShown: /Claude|ChatGPT|Codex|GPT/.test(request) };
+  }
+  const x = { chatgpt: await answered("chatgpt"), claude: await answered("claude") };
+  writeFileSync(join(out, "crosscheck-chatgpt.md"), x.chatgpt);
+  writeFileSync(join(out, "crosscheck-claude.md"), x.claude);
+  await lib.bringToFront();
+  await lib.click("#rvCheck");
+  await lib.waitForFunction(() => /2 of 2/.test(document.querySelector(".rv-cross-state")?.textContent ?? ""), null, { timeout: 60000 });
+  await lib.waitForTimeout(600);
+  const votes = await lib.evaluate(() => {
+    const by = {};
+    for (const v of document.querySelectorAll(".rv-vote")) { const k = `${v.dataset.source}:${v.classList[1]}`; by[k] = (by[k] ?? 0) + 1; }
+    return { total: document.querySelectorAll(".rv-vote").length, by, backed: document.querySelector(".rv-bar .seg button:nth-child(2)")?.textContent, contested: [...document.querySelectorAll(".rv-bar .seg button")].find((b) => b.textContent.startsWith("Contested"))?.textContent };
+  });
+  await lib.screenshot({ path: join(out, "board-crosscheck.png") });
+  await lib.locator(".rv-vote.disagree, .rv-vote.partly").first().scrollIntoViewIfNeeded().catch(() => {});
+  await lib.waitForTimeout(300);
+  await lib.screenshot({ path: join(out, "board-crosscheck-contested.png") });
+  note("cross-check: verdicts came back onto the cards", { asked, ...votes });
+
   // ---- decisions ----
   if (await lib.locator("#rvAcceptAgreed").count()) await lib.click("#rvAcceptAgreed");
   await lib.waitForTimeout(300);
